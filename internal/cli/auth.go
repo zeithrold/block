@@ -70,6 +70,7 @@ func newAuthQuery(name string) *cobra.Command {
 				return err
 			}
 			if asJSON {
+				state.AuthlibProviders = nil
 				return json.NewEncoder(out).Encode(state)
 			}
 			if len(state.Accounts) == 0 {

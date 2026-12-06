@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Wizard, WizardActions } from '@/components/wizard'
 import { WizardStep } from '@/components/wizard-step'
 import { AccountField, AuthlibCredentials } from './account-forms'
+import { AuthlibServerCard } from './authlib-server-card'
 import { AuthlibProfiles, AuthlibRetry } from './authlib-steps'
 import { MicrosoftPrompt } from './microsoft-prompt'
 import { MicrosoftStart } from './microsoft-start'
@@ -136,6 +137,7 @@ function ProviderWizard({ provider, attempt, onBack, onFinish }: {
       backDisabled={busy}
       focusTitle
     >
+      <AuthlibServerCard step={authlibStep} />
       <ProviderBody provider={provider} attempt={attempt} activeId={activeId} />
     </WizardStep>
   )
@@ -153,7 +155,9 @@ function providerHeading(
       : { title: t('account.microsoft.deviceTitle'), description: t('account.microsoft.deviceInstructions') }
   }
   if (authlibStep !== null) {
-    return { title: authlibHeading(t, authlibStep), description: authlibStep.server?.url }
+    return authlibStep.kind === 'profiles'
+      ? { title: t('account.authlib.profiles'), description: authlibStep.server?.url }
+      : { title: t('account.authlib.credentialsTitle') }
   }
   return {
     title: t(`account.${provider}.title`),
@@ -194,15 +198,6 @@ function ProviderBody({ provider, attempt, activeId }: {
       start={(options) => { start(provider, options) }}
     />
   )
-}
-
-function authlibHeading(t: TFunction, step: AuthlibStep): string {
-  if (step.kind === 'profiles') {
-    return t('account.authlib.profiles')
-  }
-  return step.server === null
-    ? t('account.authlib.title')
-    : t('account.authlib.serverTitle', { name: step.server.name })
 }
 
 function SignInStart({ provider, busy, problem, request, start }: {

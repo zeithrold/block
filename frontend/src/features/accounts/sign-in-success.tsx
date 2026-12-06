@@ -31,11 +31,12 @@ export function SignInSuccess({ provider, account, avatar, serverName, onFinish 
   }
 
   const microsoft = provider === 'microsoft'
+  const authlibLabel = serverName === undefined || serverName === '' ? t('account.provider.authlib') : serverName
   return (
     <WizardStep title={t('account.readyTitle')} description={t('account.readyDescription')} focusTitle>
       <AccountSummary
         name={account}
-        description={microsoft ? t('account.microsoft.accountLabel') : serverName ?? t('account.provider.authlib')}
+        description={microsoft ? t('account.microsoft.accountLabel') : authlibLabel}
         media={microsoft
           ? <SkinAvatar name={account} avatar={avatar} />
           : <ItemMedia variant="icon" aria-hidden="true"><Server /></ItemMedia>}

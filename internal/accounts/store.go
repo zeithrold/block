@@ -52,6 +52,18 @@ func (s Store) Add(ctx context.Context, account Account, secret string) error {
 // AddWithCommit stages the account while holding its lock before publishing the
 // credential and account record through commit.
 func (s Store) AddWithCommit(ctx context.Context, account Account, secret string, commit func(func() error) error) error {
+	return s.addWithCommit(ctx, account, secret, nil, commit)
+}
+
+// AddAuthlibWithCommit saves the account and updates its shared provider record.
+func (s Store) AddAuthlibWithCommit(ctx context.Context, account Account, secret string, provider AuthlibProvider, commit func(func() error) error) error {
+	if account.Provider != "authlib" || account.Server == "" {
+		return errors.New("an Authlib provider requires an Authlib account and API URL")
+	}
+	return s.addWithCommit(ctx, account, secret, &provider, commit)
+}
+
+func (s Store) addWithCommit(ctx context.Context, account Account, secret string, provider *AuthlibProvider, commit func(func() error) error) error {
 	if account.Provider == "offline" && secret != "" {
 		return errors.New("offline accounts do not accept credentials")
 	}
@@ -72,6 +84,12 @@ func (s Store) AddWithCommit(ctx context.Context, account Account, secret string
 		}
 		if state.DefaultID == "" {
 			state.DefaultID = account.ID
+		}
+		if provider != nil {
+			if state.AuthlibProviders == nil {
+				state.AuthlibProviders = make(map[string]AuthlibProvider)
+			}
+			state.AuthlibProviders[account.Server] = *provider
 		}
 		return commit(func() error {
 			if secret == "" {

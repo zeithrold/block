@@ -26,6 +26,11 @@ func (r taskRun) awaitInput(payload any) (any, error) {
 }
 
 func (r taskRun) awaitInputUntil(ctx context.Context, payload any) (any, error) {
+	return r.awaitInputWithUpdate(ctx, payload, nil)
+}
+
+// awaitInputWithUpdate can enrich a visible prompt without changing its request ID.
+func (r taskRun) awaitInputWithUpdate(ctx context.Context, payload any, update func(context.Context) any) (any, error) {
 	s := r.scheduler
 	s.mu.Lock()
 	if err := r.cancellation(); err != nil {
@@ -42,6 +47,25 @@ func (r taskRun) awaitInputUntil(ctx context.Context, payload any) (any, error) 
 	r.task.State = TaskWaitingForInput
 	s.publish(r.task, TaskChanged)
 	s.mu.Unlock()
+
+	if update != nil {
+		updateCtx, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			updated := update(updateCtx)
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if r.task.input == input && updated != nil && updateCtx.Err() == nil {
+				input.payload = updated
+				s.publish(r.task, TaskChanged)
+			}
+		}()
+		defer func() {
+			cancel()
+			<-done
+		}()
+	}
 
 	select {
 	case reply := <-input.reply:

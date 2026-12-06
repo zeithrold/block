@@ -36,6 +36,7 @@ type SignInAuthorization struct {
 type SignInServer struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
+	Icon string `json:"icon"`
 }
 
 type desktopSignIn struct {
@@ -71,7 +72,7 @@ func (s *Service) StartSignIn(request SignInRequest) (uint64, error) {
 		signIn.task, signIn.microsoft = task.SignInTask, &task
 	case "authlib":
 		var task engine.AuthlibSignInTask
-		task, err = s.engine.StartAuthlibSignIn(s.ctx, request.Server)
+		task, err = s.engine.StartAuthlibSignIn(s.ctx, request.Server, true)
 		signIn.task, signIn.authlib = task.SignInTask, &task
 	case "offline":
 		signIn.task, err = s.engine.StartOfflineSignIn(s.ctx, request.Name)
@@ -123,7 +124,7 @@ func (s *Service) SignIn(id uint64) (*SignInStatus, error) {
 	}
 	if signIn.authlib != nil {
 		if request, ok := signIn.authlib.CredentialsRequest(snapshot.InputID); ok {
-			status.Server = &SignInServer{Name: request.ServerName, URL: request.ServerURL}
+			status.Server = &SignInServer{Name: request.ServerName, URL: request.ServerURL, Icon: request.ServerIcon}
 		}
 		if request, ok := signIn.authlib.ProfileRequest(snapshot.InputID); ok {
 			status.Profiles = make([]string, 0, len(request.Profiles))

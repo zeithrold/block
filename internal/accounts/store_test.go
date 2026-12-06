@@ -130,6 +130,35 @@ func TestAuthlibAccountsUseServerScopedCredentials(t *testing.T) {
 	}
 }
 
+func TestAuthlibAccountsShareProviderMetadata(t *testing.T) {
+	keys := memoryKeyring{}
+	store := Store{path: filepath.Join(t.TempDir(), "accounts.json"), keyring: keys}
+	const server = "https://example.test/api/"
+	provider := AuthlibProvider{Name: "Example Skin", Homepage: "https://example.test/"}
+	commit := func(write func() error) error { return write() }
+	for _, player := range []struct{ id, name string }{
+		{"00112233445566778899aabbccddeeff", "Alex"},
+		{"00112233445566778899aabbccddee00", "Steve"},
+	} {
+		account, err := Authlib(player.id, player.name, server)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.AddAuthlibWithCommit(t.Context(), account, "token-for-"+player.name, provider, commit); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state, err := store.Read()
+	if err != nil || len(state.Accounts) != 2 || len(state.AuthlibProviders) != 1 || state.AuthlibProviders[server] != provider {
+		t.Fatalf("expected two accounts sharing one provider: %+v, %v", state, err)
+	}
+	for _, account := range state.Accounts {
+		if keys[account.ID] != "token-for-"+account.Name {
+			t.Fatalf("wrong credential for %s", account.Name)
+		}
+	}
+}
+
 func TestRefreshCredentialUpdatesOnlyKeyring(t *testing.T) {
 	keys := memoryKeyring{}
 	store := Store{path: filepath.Join(t.TempDir(), "accounts.json"), keyring: keys}

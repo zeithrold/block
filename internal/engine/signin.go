@@ -132,7 +132,7 @@ func microsoftSignInError(err error, kind, nextStep string) error {
 }
 
 type (
-	AuthlibCredentialsRequest struct{ ServerName, ServerURL string }
+	AuthlibCredentialsRequest struct{ ServerName, ServerURL, ServerIcon string }
 	AuthlibProfile            = authlib.Profile
 	AuthlibProfileRequest     struct{ Profiles []AuthlibProfile }
 )
@@ -166,15 +166,15 @@ func (t AuthlibSignInTask) SelectProfile(id InputRequestID, profileID string) er
 	return t.submitInput(id, profileID)
 }
 
-func (e *Engine) StartAuthlibSignIn(ctx context.Context, address string) (AuthlibSignInTask, error) {
+func (e *Engine) StartAuthlibSignIn(ctx context.Context, address string, includeIcon bool) (AuthlibSignInTask, error) {
 	task, err := e.tasks.start(ctx, taskSpec{
 		name: "Sign in to Authlib",
-		work: func(run taskRun) (any, error) { return authlibSignIn(run, address) },
+		work: func(run taskRun) (any, error) { return authlibSignIn(run, address, includeIcon) },
 	})
 	return AuthlibSignInTask{SignInTask{task}}, err
 }
 
-func authlibSignIn(run taskRun, address string) (Account, error) {
+func authlibSignIn(run taskRun, address string, includeIcon bool) (Account, error) {
 	store, err := accounts.Open()
 	if err != nil {
 		return Account{}, signInError(err, "account-storage", "Check that Block can access your user configuration directory")
@@ -186,7 +186,20 @@ func authlibSignIn(run taskRun, address string) (Account, error) {
 	if err != nil {
 		return Account{}, authlibSignInError(err, "authlib-server")
 	}
-	reply, err := run.awaitInput(AuthlibCredentialsRequest{ServerName: server.Name(), ServerURL: server.Root()})
+	request := AuthlibCredentialsRequest{ServerName: server.Name(), ServerURL: server.Root()}
+	var update func(context.Context) any
+	if includeIcon {
+		update = func(ctx context.Context) any {
+			icon := server.Icon(ctx)
+			if icon == "" {
+				return nil
+			}
+			presentation := request
+			presentation.ServerIcon = icon
+			return presentation
+		}
+	}
+	reply, err := run.awaitInputWithUpdate(run.ctx, request, update)
 	if err != nil {
 		return Account{}, err
 	}
@@ -220,7 +233,7 @@ func authlibSignIn(run taskRun, address string) (Account, error) {
 	if err != nil {
 		return Account{}, authlibSignInError(err, "authlib-signin")
 	}
-	if err := store.AddWithCommit(run.ctx, account, credential, run.commit); err != nil {
+	if err := store.AddAuthlibWithCommit(run.ctx, account, credential, server.Provider(), run.commit); err != nil {
 		return Account{}, signInError(err, "account-storage", "Check the system credential store and your account directory, then try again")
 	}
 	return account, nil

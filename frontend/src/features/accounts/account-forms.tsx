@@ -65,6 +65,7 @@ export function AuthlibCredentials({ server, busy, onSubmit }: {
 }): ReactElement {
   const { t } = useTranslation()
   const id = useId()
+  const serverName = server.name === '' ? t('account.provider.authlib') : server.name
 
   return (
     <form
@@ -86,7 +87,7 @@ export function AuthlibCredentials({ server, busy, onSubmit }: {
     >
       <FieldGroup>
         <Field data-disabled={busy}>
-          <FieldLabel htmlFor={`${id}-name`}>{t('account.authlib.username', { name: server.name })}</FieldLabel>
+          <FieldLabel htmlFor={`${id}-name`}>{t('account.authlib.username', { name: serverName })}</FieldLabel>
           <Input
             id={`${id}-name`}
             name="username"
@@ -98,7 +99,7 @@ export function AuthlibCredentials({ server, busy, onSubmit }: {
             required
           />
         </Field>
-        <AuthlibPassword id={`${id}-password`} serverName={server.name} busy={busy} />
+        <AuthlibPassword id={`${id}-password`} serverName={serverName} busy={busy} />
       </FieldGroup>
       <SubmitAction form={`${id}-form`} busy={busy} label={t('account.authlib.signIn')} />
     </form>

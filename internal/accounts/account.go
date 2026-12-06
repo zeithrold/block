@@ -22,8 +22,14 @@ type Account struct {
 }
 
 type State struct {
-	Accounts  []Account `json:"accounts"`
-	DefaultID string    `json:"default_account_id,omitempty"`
+	Accounts         []Account                  `json:"accounts"`
+	DefaultID        string                     `json:"default_account_id,omitempty"`
+	AuthlibProviders map[string]AuthlibProvider `json:"authlib_providers,omitempty"`
+}
+
+type AuthlibProvider struct {
+	Name     string `json:"name,omitempty"`
+	Homepage string `json:"homepage,omitempty"`
 }
 
 func Offline(name string) (Account, error) {

@@ -27,6 +27,11 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 		{ID: "00112233445566778899aabbccddeeff", Name: "Alex"},
 		{ID: "00112233445566778899aabbccddee11", Name: "Steve"},
 	}
+	var icon bytes.Buffer
+	if err := png.Encode(&icon, image.NewRGBA(image.Rect(0, 0, 32, 32))); err != nil {
+		t.Fatal(err)
+	}
+	deliverIcon := make(chan struct{})
 	encoded, err := json.Marshal(profiles)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +39,18 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	launcher := signInFixture(t, func(req *http.Request) (*http.Response, error) {
 		switch req.URL.Path {
 		case "/api/":
-			return signInFixtureReply(`{"meta":{"serverName":"Fixture Authlib"}}`), nil
+			return signInFixtureReply(`{"meta":{"serverName":"Fixture Authlib","links":{"homepage":"https://auth.example.test/"}}}`), nil
+		case "/":
+			return signInFixtureReply(`<link rel="icon" href="/icon.png">`), nil
+		case "/icon.png":
+			select {
+			case <-deliverIcon:
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(icon.Bytes()))}, nil
+			case <-req.Context().Done():
+				return nil, req.Context().Err()
+			}
+		case "/favicon.ico":
+			return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody}, nil
 		case "/api/authserver/authenticate":
 			var body struct{ Username, Password, ClientToken string }
 			if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
@@ -64,13 +80,25 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	defer cancel()
 	sub := launcher.Subscribe()
 	defer sub.Close()
-	task, err := launcher.StartAuthlibSignIn(ctx, serverURL)
+	task, err := launcher.StartAuthlibSignIn(ctx, serverURL, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	first := nextSignInRequest(t, ctx, sub, task.TaskHandle)
-	if request, ok := task.CredentialsRequest(first); !ok || request.ServerName != "Fixture Authlib" || request.ServerURL != serverURL {
+	if request, ok := task.CredentialsRequest(first); !ok || request.ServerName != "Fixture Authlib" ||
+		request.ServerURL != serverURL || request.ServerIcon != "" {
 		t.Fatalf("unexpected credentials request %+v", request)
+	}
+	close(deliverIcon)
+	expectedIcon := "data:image/png;base64," + base64.StdEncoding.EncodeToString(icon.Bytes())
+	for {
+		request, ok := task.CredentialsRequest(first)
+		if ok && request.ServerIcon == expectedIcon {
+			break
+		}
+		if _, err := sub.Next(ctx); err != nil {
+			t.Fatalf("icon did not update the existing credentials request: %v", err)
+		}
 	}
 	if err := task.SelectProfile(first, profiles[1].ID); !errors.Is(err, ErrInputNotPending) {
 		t.Fatalf("a profile response passed the credentials prompt %v", err)
@@ -95,6 +123,14 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	}
 	if status, err := launcher.DefaultAccountStatus(); err != nil || status.State != "credentials_saved" || status.Account == nil || *status.Account != account {
 		t.Fatalf("unexpected account status %+v, %v", status, err)
+	}
+	accounts, err := launcher.ListAccounts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := accounts.AuthlibProviders[serverURL]
+	if len(accounts.AuthlibProviders) != 1 || provider.Name != "Fixture Authlib" || provider.Homepage != "https://auth.example.test/" {
+		t.Fatalf("unexpected Authlib providers: %+v", accounts.AuthlibProviders)
 	}
 	secret, err := (credential.Keyring{}).Get(account.ID)
 	if err != nil || !strings.Contains(secret, "fixture-bound") {
@@ -202,6 +238,8 @@ func signInFixture(t *testing.T, transport importTransport) *Engine {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("XDG_CACHE_HOME", home)
+	t.Setenv("LOCALAPPDATA", home)
 	t.Setenv("AppData", home)
 	keyring.MockInit()
 	old := http.DefaultTransport

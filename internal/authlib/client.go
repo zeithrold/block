@@ -41,9 +41,10 @@ func CredentialsRejected(err error) bool {
 const locationHeader = "X-Authlib-Injector-API-Location"
 
 type Client struct {
-	root url.URL
-	name string
-	http *http.Client
+	root     url.URL
+	name     string
+	homepage string
+	http     *http.Client
 }
 
 type Profile struct {
@@ -128,17 +129,25 @@ func discover(ctx context.Context, address string, httpClient *http.Client) (Cli
 		var metadata struct {
 			Meta *struct {
 				ServerName string `json:"serverName"`
+				Links      struct {
+					Homepage string `json:"homepage"`
+				} `json:"links"`
 			} `json:"meta"`
+			SkinDomains  *[]string `json:"skinDomains"`
+			SignatureKey string    `json:"signaturePublickey"`
 		}
 		err = decode(resp, "discover Authlib API", &metadata)
 		_ = resp.Body.Close()
 		if err != nil {
 			return Client{}, err
 		}
-		if metadata.Meta == nil || strings.TrimSpace(metadata.Meta.ServerName) == "" {
+		if metadata.Meta == nil && metadata.SkinDomains == nil && metadata.SignatureKey == "" {
 			return Client{}, errors.New("the URL did not return Authlib API metadata")
 		}
-		client.name = strings.TrimSpace(metadata.Meta.ServerName)
+		if metadata.Meta != nil {
+			client.name = strings.TrimSpace(metadata.Meta.ServerName)
+			client.homepage = strings.TrimSpace(metadata.Meta.Links.Homepage)
+		}
 		if !strings.HasSuffix(client.root.Path, "/") {
 			client.root.Path += "/"
 			if client.root.RawPath != "" {
@@ -169,6 +178,10 @@ func (c Client) Root() string {
 
 func (c Client) Name() string {
 	return c.name
+}
+
+func (c Client) Provider() accounts.AuthlibProvider {
+	return accounts.AuthlibProvider{Name: c.name, Homepage: c.homepage}
 }
 
 func (c Client) Login(ctx context.Context, username, password string) (PendingLogin, error) {
