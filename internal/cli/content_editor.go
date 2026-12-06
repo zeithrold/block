@@ -25,7 +25,7 @@ func newContentEditCommand(kind engine.ContentKind) *cobra.Command {
 			if !interactive(cmd) {
 				return fmt.Errorf("editing %s requires an interactive terminal", label)
 			}
-			workspace, err := currentEngine()
+			workspace, err := currentEngine(cmd)
 			if err != nil {
 				return err
 			}

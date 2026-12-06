@@ -20,7 +20,7 @@ func newAuthCommand() *cobra.Command {
 	add.AddCommand(newMicrosoftCommand(), newAuthlibCommand(), &cobra.Command{
 		Use: "offline <name>", Short: "Add a local offline player", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			launcher := engine.New("")
+			launcher := newEngine(cmd, "")
 			defer launcher.Close()
 			account, err := launcher.AddOfflineAccount(cmd.Context(), args[0])
 			if err != nil {
@@ -42,7 +42,7 @@ func newAuthQuery(name string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use: name, Short: short, Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			launcher := engine.New("")
+			launcher := newEngine(cmd, "")
 			defer launcher.Close()
 			out := cmd.OutOrStdout()
 			if name == "status" {
@@ -115,7 +115,7 @@ func newAuthUse() *cobra.Command {
 	return &cobra.Command{
 		Use: "use [account]", Short: "Set the default account", Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			launcher := engine.New("")
+			launcher := newEngine(cmd, "")
 			defer launcher.Close()
 			var selector string
 			if len(args) == 1 {
@@ -156,7 +156,7 @@ func newAuthRemove() *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "remove <account>", Short: "Remove a saved account", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			launcher := engine.New("")
+			launcher := newEngine(cmd, "")
 			defer launcher.Close()
 			selector := args[0]
 			if !yes && interactive(cmd) {

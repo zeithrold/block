@@ -20,7 +20,7 @@ func newMicrosoftCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "microsoft", Short: "Authorize a Microsoft account", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			launcher := engine.New("")
+			launcher := newEngine(cmd, "")
 			defer launcher.Close()
 			var task engine.MicrosoftSignInTask
 			err := withTaskProgress(cmd, launcher, "", func(ctx context.Context) (engine.TaskHandle, error) {

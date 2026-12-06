@@ -18,7 +18,7 @@ func newGameCreateCommand() *cobra.Command {
 		Use: "create", Short: "Install a named Minecraft version with an optional loader and OptiFine",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			launcher, err := currentEngine()
+			launcher, err := currentEngine(cmd)
 			if err != nil {
 				return err
 			}

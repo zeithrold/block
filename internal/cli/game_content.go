@@ -35,7 +35,7 @@ func newGameContentCommand(kind engine.ContentKind, label string) *cobra.Command
 }
 
 func listGameContent(cmd *cobra.Command, id string, kind engine.ContentKind, label string, details bool) error {
-	workspace, err := currentEngine()
+	workspace, err := currentEngine(cmd)
 	if err != nil {
 		return err
 	}

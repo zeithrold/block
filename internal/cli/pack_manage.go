@@ -21,7 +21,7 @@ func newResourcePackCommand(action string) *cobra.Command {
 		Use: action + " <pack>", Short: help[action],
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			workspace, err := currentEngine()
+			workspace, err := currentEngine(cmd)
 			if err != nil {
 				return err
 			}
@@ -67,7 +67,7 @@ func newShaderPackCommand(action string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use: action, Short: help[action], Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			workspace, err := currentEngine()
+			workspace, err := currentEngine(cmd)
 			if err != nil {
 				return err
 			}

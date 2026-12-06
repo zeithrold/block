@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sync"
 )
@@ -124,6 +125,7 @@ func (t *task) snapshot() TaskSnapshot {
 }
 
 type scheduler struct {
+	logger        *slog.Logger
 	mu            sync.Mutex
 	workers       sync.WaitGroup
 	closed        bool
@@ -178,17 +180,28 @@ func (s *scheduler) add(values, caller context.Context, spec taskSpec) *task {
 		if stop != nil {
 			defer stop()
 		}
+		if s.logger != nil {
+			s.logger.DebugContext(ctx, "Task started", "task_id", t.ID, "task", t.Name)
+		}
 		var result any
 		err := context.Cause(ctx)
 		if err == nil {
 			result, err = spec.work(taskRun{s, t, ctx})
 		}
-		s.finish(t, result, err)
+		state := s.finish(t, result, err)
+		if s.logger != nil {
+			level := slog.LevelDebug
+			if state == TaskFailed || state == TaskBlocked {
+				level = slog.LevelInfo
+			}
+			// Task errors may include request details. Log the outcome only.
+			s.logger.Log(ctx, level, "Task finished", "task_id", t.ID, "task", t.Name, "state", state)
+		}
 	})
 	return t
 }
 
-func (s *scheduler) finish(t *task, result any, err error) {
+func (s *scheduler) finish(t *task, result any, err error) TaskState {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if t.caller != nil && t.caller.Err() != nil {
@@ -215,6 +228,7 @@ func (s *scheduler) finish(t *task, result any, err error) {
 	s.unshare(t)
 	s.publish(t, TaskChanged)
 	close(t.done)
+	return t.State
 }
 
 func (s *scheduler) cancel(t *task, reason error) bool {

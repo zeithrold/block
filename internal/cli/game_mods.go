@@ -38,7 +38,7 @@ func newShowModCommand() *cobra.Command {
 		Use: "show <mod-id-or-file>", Short: "Show local metadata and declared dependencies for a mod",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			workspace, err := currentEngine()
+			workspace, err := currentEngine(cmd)
 			if err != nil {
 				return err
 			}

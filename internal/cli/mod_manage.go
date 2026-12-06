@@ -17,7 +17,7 @@ func newToggleModCommand(enabled bool) *cobra.Command {
 		Use: action + " <mod-id-or-file>", Short: action + " a local mod JAR",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			workspace, err := currentEngine()
+			workspace, err := currentEngine(cmd)
 			if err != nil {
 				return err
 			}
@@ -42,7 +42,7 @@ func newInstallModCommand() *cobra.Command {
 		Use: "install <jar>", Short: "Install a mod from a local JAR",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			workspace, err := currentEngine()
+			workspace, err := currentEngine(cmd)
 			if err != nil {
 				return err
 			}

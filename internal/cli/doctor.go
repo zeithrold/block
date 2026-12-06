@@ -16,7 +16,7 @@ func newDoctorCommand() *cobra.Command {
 		Use: "doctor <game>", Short: "Diagnose local problems that can affect a game launch",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			launcher, err := currentEngine()
+			launcher, err := currentEngine(cmd)
 			if err != nil {
 				return err
 			}
@@ -43,7 +43,7 @@ func newCheckModsCommand() *cobra.Command {
 		Use: "check", Short: "Check installed mods and locally declared dependencies",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			launcher, err := currentEngine()
+			launcher, err := currentEngine(cmd)
 			if err != nil {
 				return err
 			}

@@ -19,7 +19,7 @@ func newCurseForgeCommand() *cobra.Command {
 	search := &cobra.Command{
 		Use: "search <query>", Short: "Search CurseForge projects", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			launcher := engine.New("")
+			launcher := newEngine(cmd, "")
 			defer launcher.Close()
 			projects, err := launcher.SearchCurseForge(cmd.Context(), args[0], limit)
 			if err != nil {
@@ -62,7 +62,7 @@ func newCurseForgeCommand() *cobra.Command {
 			if projectErr != nil || fileErr != nil || projectID <= 0 || fileID <= 0 {
 				return errors.New("project ID and file ID must be positive integers")
 			}
-			launcher := engine.New("")
+			launcher := newEngine(cmd, "")
 			defer launcher.Close()
 			if err := withTaskProgress(cmd, launcher, "", func(ctx context.Context) (engine.TaskHandle, error) {
 				return launcher.StartCurseForgeDownload(ctx, projectID, fileID, output)

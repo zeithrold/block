@@ -25,7 +25,7 @@ func TestWorkspaceAndTaskResults(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	updates := make(chan struct{}, 1)
-	service, closeService, _ := New(ctx, workspace, func() {
+	service, closeService, _ := New(ctx, workspace, nil, func() {
 		select {
 		case updates <- struct{}{}:
 		default:

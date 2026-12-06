@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 
 	"github.com/zeithrold/block/internal/engine"
@@ -11,6 +12,7 @@ type Service struct {
 	ctx       context.Context
 	workspace string
 	engine    *engine.Engine
+	logger    *slog.Logger
 	notify    func()
 
 	mu      sync.Mutex
@@ -40,8 +42,8 @@ type JavaChoice struct {
 	Problem string `json:"problem"`
 }
 
-func New(ctx context.Context, workspace string, notify func()) (*Service, func(), func() bool) {
-	s := &Service{ctx: ctx, workspace: workspace, engine: engine.New(workspace), notify: notify}
+func New(ctx context.Context, workspace string, logger *slog.Logger, notify func()) (*Service, func(), func() bool) {
+	s := &Service{ctx: ctx, workspace: workspace, engine: engine.NewWithLogger(workspace, logger), logger: logger, notify: notify}
 	sub := s.engine.Subscribe()
 	s.workers.Go(func() {
 		defer sub.Close()
@@ -82,7 +84,7 @@ func (s *Service) ListVersions() ([]Game, error) {
 }
 
 func (s *Service) ListAccounts() ([]AccountChoice, error) {
-	lookup := engine.New("")
+	lookup := engine.NewWithLogger("", s.logger)
 	defer lookup.Close()
 	state, err := lookup.ListAccounts()
 	if err != nil {
@@ -96,7 +98,7 @@ func (s *Service) ListAccounts() ([]AccountChoice, error) {
 }
 
 func (s *Service) ListJava(ctx context.Context) ([]JavaChoice, error) {
-	lookup := engine.New("")
+	lookup := engine.NewWithLogger("", s.logger)
 	defer lookup.Close()
 	entries, err := lookup.ListJava(ctx)
 	if err != nil {

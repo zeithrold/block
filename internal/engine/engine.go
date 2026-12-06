@@ -2,6 +2,8 @@
 package engine
 
 import (
+	"log/slog"
+
 	"github.com/zeithrold/block/internal/gameinstall"
 	"github.com/zeithrold/block/internal/launcher"
 )
@@ -14,7 +16,19 @@ type Engine struct {
 }
 
 func New(directory string) *Engine {
-	return &Engine{workspace: launcher.NewWorkspace(directory), catalog: gameinstall.NewCatalog()}
+	return NewWithLogger(directory, nil)
+}
+
+// NewWithLogger sends engine diagnostics to the caller's logger.
+func NewWithLogger(directory string, logger *slog.Logger) *Engine {
+	if logger != nil {
+		logger = logger.With("component", "engine")
+	}
+	return &Engine{
+		workspace: launcher.NewWorkspace(directory),
+		catalog:   gameinstall.NewCatalog(),
+		tasks:     scheduler{logger: logger},
+	}
 }
 
 // Close stops accepting tasks, requests cancellation, and waits for cleanup.

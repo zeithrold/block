@@ -4,12 +4,14 @@ import (
 	"context"
 	_ "embed"
 	"fmt"
+	"log/slog"
 	"os"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/zeithrold/block/frontend"
 	"github.com/zeithrold/block/internal/desktop"
+	"github.com/zeithrold/block/internal/logging"
 )
 
 //go:embed assets/appicon.png
@@ -27,13 +29,26 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	logger, wailsLogger, closeLog := logging.OpenDesktop(os.Stderr)
+	desktopLogger := logger.With("component", "desktop")
+	desktopLogger.Info("Starting Block")
+	if err = runDesktop(workspace, logger, wailsLogger); err != nil {
+		desktopLogger.Error("Could not run Block")
+	}
+	if closeErr := closeLog(); closeErr != nil {
+		logging.NewCLI(os.Stderr).Warn("Could not close the Block log", "error", closeErr)
+	}
+	return err
+}
+
+func runDesktop(workspace string, logger, wailsLogger *slog.Logger) error {
 	if err := os.Chdir(workspace); err != nil {
 		return fmt.Errorf("enter Block workspace: %w", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	var app *application.App
 	var window *application.WebviewWindow
-	service, closeService, hasActiveTasks := desktop.New(ctx, workspace, func() {
+	service, closeService, hasActiveTasks := desktop.New(ctx, workspace, logger, func() {
 		app.Event.Emit("block:tasks-changed")
 	})
 	stop := func() {
@@ -52,6 +67,7 @@ func run() error {
 	app = application.New(application.Options{
 		Name:       "Block",
 		Icon:       appIcon,
+		Logger:     wailsLogger,
 		Assets:     application.AssetOptions{Handler: application.AssetFileServerFS(frontend.Assets())},
 		Services:   []application.Service{application.NewService(service)},
 		ShouldQuit: canQuit,

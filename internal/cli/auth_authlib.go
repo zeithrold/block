@@ -19,7 +19,7 @@ func newAuthlibCommand() *cobra.Command {
 			if !interactive(cmd) {
 				return errors.New("a terminal is required to enter Authlib credentials")
 			}
-			launcher := engine.New("")
+			launcher := newEngine(cmd, "")
 			defer launcher.Close()
 			var task engine.AuthlibSignInTask
 			err := withTaskProgress(cmd, launcher, "", func(ctx context.Context) (engine.TaskHandle, error) {

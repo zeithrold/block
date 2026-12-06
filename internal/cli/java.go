@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-	"github.com/zeithrold/block/internal/engine"
 )
 
 func newJavaCommand() *cobra.Command {
@@ -14,7 +13,7 @@ func newJavaCommand() *cobra.Command {
 			Use: "add <name> <executable>", Short: "Register an installed Java runtime",
 			Args: cobra.ExactArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {
-				launcher := engine.New("")
+				launcher := newEngine(cmd, "")
 				defer launcher.Close()
 				entry, err := launcher.AddJava(cmd.Context(), args[0], args[1])
 				if err != nil {
@@ -32,7 +31,7 @@ func newJavaCommand() *cobra.Command {
 			Use: "use <name>", Short: "Set the default runtime for its Java major version",
 			Args: cobra.ExactArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
-				launcher := engine.New("")
+				launcher := newEngine(cmd, "")
 				defer launcher.Close()
 				entry, err := launcher.UseJava(cmd.Context(), args[0])
 				if err != nil {
@@ -45,7 +44,7 @@ func newJavaCommand() *cobra.Command {
 			Use: "remove <name>", Short: "Remove a Java runtime from the registry",
 			Args: cobra.ExactArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
-				launcher := engine.New("")
+				launcher := newEngine(cmd, "")
 				defer launcher.Close()
 				if err := launcher.RemoveJava(cmd.Context(), args[0]); err != nil {
 					return err
@@ -58,7 +57,7 @@ func newJavaCommand() *cobra.Command {
 }
 
 func listJava(cmd *cobra.Command, _ []string) error {
-	launcher := engine.New("")
+	launcher := newEngine(cmd, "")
 	defer launcher.Close()
 	entries, err := launcher.ListJava(cmd.Context())
 	if err != nil {

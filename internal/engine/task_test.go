@@ -1,9 +1,11 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,6 +20,29 @@ func startTask(t *testing.T, s *scheduler, ctx context.Context, work func(taskRu
 		t.Fatal(err)
 	}
 	return h
+}
+
+func TestTaskLogOmitsRawError(t *testing.T) {
+	var output bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&output, nil))
+	e := NewWithLogger(t.TempDir(), logger)
+	t.Cleanup(e.Close)
+	taskErr := errors.New("request details containing a secret")
+	root := startTask(t, &e.tasks, t.Context(), func(taskRun) error {
+		return taskErr
+	})
+	if err := root.Wait(t.Context()); !errors.Is(err, taskErr) {
+		t.Fatalf("task error = %v, want %v", err, taskErr)
+	}
+	e.Close()
+
+	log := output.String()
+	if !strings.Contains(log, `"component":"engine","task_id":1,"task":"root","state":"failed"`) {
+		t.Fatalf("missing task outcome in %s", log)
+	}
+	if strings.Contains(log, taskErr.Error()) {
+		t.Fatalf("log contains raw task error: %s", log)
+	}
 }
 
 func TestExpiredInputRequestStopsAcceptingReplies(t *testing.T) {

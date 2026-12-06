@@ -30,7 +30,7 @@ func newLaunchCommand() *cobra.Command {
 
 func launchVersion(cmd *cobra.Command, id string, options launchOptions) error {
 	ctx := cmd.Context()
-	launcher, err := currentEngine()
+	launcher, err := currentEngine(cmd)
 	if err != nil {
 		return err
 	}

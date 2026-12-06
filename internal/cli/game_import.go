@@ -34,7 +34,7 @@ func newGameImportCommand() *cobra.Command {
 }
 
 func importGame(cmd *cobra.Command, archive string, options importOptions) error {
-	launcher, err := currentEngine()
+	launcher, err := currentEngine(cmd)
 	if err != nil {
 		return err
 	}

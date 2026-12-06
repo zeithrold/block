@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/zeithrold/block/internal/userdata"
 )
 
 func WorkspaceFromExecutable() (string, error) {
@@ -26,7 +28,7 @@ func workspaceForExecutable(path string) (string, error) {
 		return dir, nil
 	}
 
-	dir, err := userDataDirectory()
+	dir, err := userdata.Dir()
 	if err != nil {
 		return "", fmt.Errorf("find Block user data directory: %w", err)
 	}
@@ -61,31 +63,6 @@ func systemInstallDirectory(dir string) bool {
 func pathWithin(root, path string) bool {
 	relative, err := filepath.Rel(root, path)
 	return err == nil && filepath.IsLocal(relative)
-}
-
-func userDataDirectory() (string, error) {
-	switch runtime.GOOS {
-	case "windows":
-		if local := os.Getenv("LOCALAPPDATA"); filepath.IsAbs(local) {
-			return filepath.Join(local, "Block"), nil
-		}
-		fallthrough
-	case "darwin":
-		dir, err := os.UserConfigDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(dir, "Block"), nil
-	default:
-		if data := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(data) {
-			return filepath.Join(data, "block"), nil
-		}
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, ".local", "share", "block"), nil
-	}
 }
 
 func checkDirectoryWritable(dir string) error {

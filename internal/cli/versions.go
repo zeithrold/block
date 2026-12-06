@@ -17,7 +17,7 @@ func newVersionsCommand() *cobra.Command {
 }
 
 func listVersions(cmd *cobra.Command, _ []string) error {
-	workspace, err := currentEngine()
+	workspace, err := currentEngine(cmd)
 	if err != nil {
 		return err
 	}
