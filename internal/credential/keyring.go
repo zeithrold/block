@@ -8,7 +8,7 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-const service = "block.credential"
+const service = "one.ztd.block.credential"
 
 var (
 	ErrNotFound    = errors.New("saved credential is missing")

@@ -4,7 +4,7 @@
 <dict>
   <key>CFBundleName</key><string>Block</string>
   <key>CFBundleDisplayName</key><string>Block</string>
-  <key>CFBundleIdentifier</key><string>dev.block.launcher</string>
+  <key>CFBundleIdentifier</key><string>one.ztd.block</string>
   <key>CFBundleExecutable</key><string>Block</string>
   <key>CFBundleIconFile</key><string>Block.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
