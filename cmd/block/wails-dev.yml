@@ -1,5 +1,5 @@
 dev_mode:
-  root_path: ../..
+  root_path: .
   log_level: warn
   debounce: 300
   ignore:
@@ -17,7 +17,9 @@ dev_mode:
       readiness:
         tcp: '127.0.0.1:9245'
     - name: Generate bindings
-      cmd: wails3 generate bindings -ts -i -d frontend/bindings ./cmd/block
+      cmd: >-
+        go run github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+        generate bindings -ts -i -d frontend/bindings ./cmd/block
       type: blocking
     - name: Block
       cmd: go run ./cmd/build run --dev

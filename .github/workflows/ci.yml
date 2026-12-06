@@ -25,11 +25,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev pkg-config
-      - uses: jdx/mise-action@v5.5.0
+      - uses: golangci/golangci-lint-action@v9.3.0
         with:
-          version: '2026.10.2'
-          add_shims_to_path: false
-      - run: mise exec -- just lint
+          version: v2.15.0
+      - name: Lint GitHub Actions
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
   test:
     name: Test and build (${{ matrix.os }})
