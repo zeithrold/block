@@ -1,6 +1,5 @@
 import type { ReactElement, ReactNode, Ref } from 'react'
 import type { en } from '@/i18n/en'
-import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -19,26 +18,16 @@ export function SignInSuccess({ provider, account, avatar, serverName, attemptId
 }): ReactElement {
   const { t } = useTranslation()
   const actions = <WizardActions primary={<Button type="button" onClick={onFinish}>{t('account.finish')}</Button>} />
-  if (provider === 'offline') {
-    return (
-      <WizardStep
-        title={t('account.success')}
-        description={t('account.successAccount', { name: account, provider: t('account.provider.offline') })}
-        icon={<Check />}
-        focusTitle
-      >
-        {actions}
-      </WizardStep>
-    )
+  const labels = {
+    microsoft: t('account.microsoft.accountLabel'),
+    authlib: serverName === undefined || serverName === '' ? t('account.provider.authlib') : serverName,
+    offline: t('account.offline.accountLabel'),
   }
-
-  const microsoft = provider === 'microsoft'
-  const authlibLabel = serverName === undefined || serverName === '' ? t('account.provider.authlib') : serverName
   return (
     <WizardStep title={t('account.readyTitle')} description={t('account.readyDescription')} focusTitle>
       <AccountSummary
         name={account}
-        description={microsoft ? t('account.microsoft.accountLabel') : authlibLabel}
+        description={labels[provider]}
         media={provider === 'authlib' && attemptId !== null
           ? <AuthlibSavedAvatar name={account} avatar={avatar} attemptId={attemptId} />
           : <SkinAvatar name={account} avatar={avatar} />}

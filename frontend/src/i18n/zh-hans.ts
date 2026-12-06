@@ -108,6 +108,7 @@ export const zhHans = {
       verifying: '正在验证 Authlib 账号…',
     },
     offline: {
+      accountLabel: '离线账号',
       title: '添加离线账号',
       name: 'Minecraft 玩家名称',
       hint: '使用 1–16 个英文字母、数字或下划线。',
@@ -115,10 +116,8 @@ export const zhHans = {
     },
     saving: '正在保存账号…',
     cancelling: '正在取消登录…',
-    success: '已添加账号',
     readyTitle: '登录完成',
     readyDescription: '现在可以使用你的 Minecraft 账号了。',
-    successAccount: '{{name}} · {{provider}}',
     finish: '返回设置',
     failure: '无法登录账号',
   },

@@ -114,6 +114,7 @@ export const en = {
       verifying: 'Verifying your Authlib account…',
     },
     offline: {
+      accountLabel: 'Offline Account',
       title: 'Add an offline account',
       name: 'Minecraft player name',
       hint: 'Use 1–16 letters (A–Z), digits, or underscores.',
@@ -121,10 +122,8 @@ export const en = {
     },
     saving: 'Saving the account…',
     cancelling: 'Cancelling sign-in…',
-    success: 'Account added',
     readyTitle: 'You’re all set',
     readyDescription: 'Your Minecraft account is ready to use.',
-    successAccount: '{{name}} · {{provider}}',
     finish: 'Back to setup',
     failure: 'Unable to sign in',
   },

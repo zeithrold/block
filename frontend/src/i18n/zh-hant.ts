@@ -108,6 +108,7 @@ export const zhHant = {
       verifying: '正在驗證 Authlib 帳號…',
     },
     offline: {
+      accountLabel: '離線帳號',
       title: '新增離線帳號',
       name: 'Minecraft 玩家名稱',
       hint: '使用 1–16 個英文字母、數字或底線。',
@@ -115,10 +116,8 @@ export const zhHant = {
     },
     saving: '正在儲存帳號…',
     cancelling: '正在取消登入…',
-    success: '已新增帳號',
     readyTitle: '登入完成',
     readyDescription: '現在可以使用你的 Minecraft 帳號了。',
-    successAccount: '{{name}} · {{provider}}',
     finish: '返回設定',
     failure: '無法登入帳號',
   },
