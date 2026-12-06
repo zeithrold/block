@@ -7,9 +7,10 @@
 //     jobs can also inject the Microsoft client ID and CurseForge key at link time.
 //  3. Package the executable for the target OS. macOS merges both slices into a
 //     signed Universal app in a ZIP. Windows links the icon and manifest into
-//     Block.exe and zips it. Linux packs the executable and icon in a tar.gz.
-//  4. Move the finished archive from staging to the output directory. CI then
-//     uploads that archive as a build artifact.
+//     Block.exe and zips it. Linux reuses one executable for the tarball,
+//     distribution packages and AppImage.
+//  4. Move finished packages from staging to the output directory. CI then
+//     uploads each package as its own artifact.
 //
 // The run subcommand uses the same native compiler settings and launches the
 // local executable. Wails uses run --dev to load the frontend from Vite.
@@ -74,15 +75,15 @@ func run(ctx context.Context, args []string) error {
 	var name string
 	switch targetOS + "/" + arch {
 	case "darwin/universal":
-		name = "Block-macOS-Universal.zip"
+		name = "block-macos-universal.zip"
 	case "windows/amd64":
-		name = "Block-Windows-AMD64.zip"
+		name = "block-windows-amd64.zip"
 	case "windows/arm64":
-		name = "Block-Windows-ARM64.zip"
+		name = "block-windows-arm64.zip"
 	case "linux/amd64":
-		name = "Block-Linux-AMD64.tar.gz"
+		name = "block-linux-amd64.tar.gz"
 	case "linux/arm64":
-		name = "Block-Linux-ARM64.tar.gz"
+		name = "block-linux-arm64.tar.gz"
 	default:
 		return fmt.Errorf("unsupported desktop target %s/%s", targetOS, arch)
 	}
@@ -110,6 +111,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	defer func() { _ = root.RemoveAll(filepath.Base(stage)) }()
 	archive := filepath.Join(stage, name)
+	names := []string{name}
 	build := desktopBuild{ctx: ctx, targetOS: targetOS, arch: arch, stage: stage, ldflags: ldflags}
 	switch targetOS {
 	case "darwin":
@@ -117,15 +119,17 @@ func run(ctx context.Context, args []string) error {
 	case "windows":
 		err = build.windows(archive)
 	case "linux":
-		err = build.linux(archive)
+		names, err = build.linux(name)
 	}
 	if err != nil {
 		return err
 	}
-	if err := root.Rename(filepath.Join(filepath.Base(stage), name), name); err != nil {
-		return err
+	for _, name := range names {
+		if err := root.Rename(filepath.Join(filepath.Base(stage), name), name); err != nil {
+			return err
+		}
+		fmt.Println(filepath.Join(output, name))
 	}
-	fmt.Println(filepath.Join(output, name))
 	return nil
 }
 
@@ -267,16 +271,6 @@ func (b desktopBuild) windows(archive string) error {
 		return err
 	}
 	return zipFile(archive, executable)
-}
-
-func (b desktopBuild) linux(archive string) error {
-	if err := b.compile(b.arch, filepath.Join(b.stage, "block-desktop")); err != nil {
-		return err
-	}
-	if err := copyFile(iconPath, filepath.Join(b.stage, "block-desktop.png")); err != nil {
-		return err
-	}
-	return execute(b.ctx, nil, "tar", "-czf", archive, "-C", b.stage, "block-desktop", "block-desktop.png")
 }
 
 func (b desktopBuild) generateIcons(mac, windows string) error {

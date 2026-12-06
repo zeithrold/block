@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Block
+Comment=Minecraft launcher
+Exec=block-desktop
+Icon=block-desktop
+Categories=Game;
+Terminal=false

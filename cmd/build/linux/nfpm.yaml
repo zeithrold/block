@@ -1,0 +1,42 @@
+name: block
+arch: ${BLOCK_PACKAGE_ARCH}
+platform: linux
+version: ${BLOCK_PACKAGE_VERSION}
+release: "1"
+section: games
+priority: optional
+maintainer: zeithrold
+description: Minecraft launcher
+homepage: https://github.com/zeithrold/block
+
+contents:
+  - src: ${BLOCK_PACKAGE_DIR}/block-desktop
+    dst: /usr/bin/block-desktop
+    expand: true
+    file_info:
+      mode: 0755
+  - src: ${BLOCK_PACKAGE_DIR}/block-desktop.png
+    dst: /usr/share/pixmaps/block-desktop.png
+    expand: true
+    file_info:
+      mode: 0644
+  - src: cmd/build/linux/one.ztd.block.desktop
+    dst: /usr/share/applications/one.ztd.block.desktop
+    file_info:
+      mode: 0644
+
+depends:
+  - libgtk-4-1
+  - libwebkitgtk-6.0-4
+  - libx11-6
+overrides:
+  rpm:
+    depends:
+      - gtk4
+      - webkitgtk6.0
+      - libX11
+  archlinux:
+    depends:
+      - gtk4
+      - webkitgtk-6.0
+      - libx11

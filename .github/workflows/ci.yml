@@ -115,7 +115,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev pkg-config
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev pkg-config desktop-file-utils dpkg-dev file patchelf
       - name: Build frontend
         shell: bash
         run: |
@@ -129,14 +129,46 @@ jobs:
       - name: Lint frontend
         if: matrix.os == 'linux' && matrix.arch == 'amd64'
         run: pnpm --dir frontend lint
-      - name: Build desktop package
+      - name: Build desktop packages
         env:
+          BLOCK_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0-dev' }}
           MICROSOFT_CLIENT_ID: ${{ github.ref_type == 'tag' && secrets.MICROSOFT_CLIENT_ID || '' }}
           CURSEFORGE_API_KEY: ${{ github.ref_type == 'tag' && secrets.CURSEFORGE_API_KEY || '' }}
         run: go run ./cmd/build ${{ matrix.os }} ${{ matrix.arch }} dist/desktop
-      - uses: actions/upload-artifact@v7.0.2
+      - name: Upload portable desktop archive
+        uses: actions/upload-artifact@v7.0.2
         with:
-          path: dist/desktop/Block-*
+          path: |
+            dist/desktop/block-*.zip
+            dist/desktop/block-*.tar.gz
+          archive: false
+          if-no-files-found: error
+      - name: Upload DEB
+        uses: actions/upload-artifact@v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          path: dist/desktop/block-linux-${{ matrix.arch }}.deb
+          archive: false
+          if-no-files-found: error
+      - name: Upload RPM
+        uses: actions/upload-artifact@v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          path: dist/desktop/block-linux-${{ matrix.arch }}.rpm
+          archive: false
+          if-no-files-found: error
+      - name: Upload Arch package
+        uses: actions/upload-artifact@v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          path: dist/desktop/block-linux-${{ matrix.arch }}.pkg.tar.zst
+          archive: false
+          if-no-files-found: error
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          path: dist/desktop/block-linux-${{ matrix.arch }}.appimage
           archive: false
           if-no-files-found: error
 
@@ -157,7 +189,7 @@ jobs:
           go-version-file: go.mod
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: Block-*
+          pattern: "block-@(macos|windows|linux)-*"
           path: ${{ runner.temp }}/block-release
           merge-multiple: true
           skip-decompress: true
@@ -197,10 +229,10 @@ jobs:
               fi
             done
           done
-          for desktop in Block-macOS-Universal.zip Block-Windows-{AMD64,ARM64}.zip Block-Linux-{AMD64,ARM64}.tar.gz; do
+          for desktop in block-macos-universal.zip block-windows-{amd64,arm64}.zip block-linux-{amd64,arm64}.{tar.gz,deb,rpm,pkg.tar.zst,appimage}; do
             test -s "$archives/$desktop"
           done
-          (cd "$archives" && sha256sum -- *.tar.gz *.zip > SHA256SUMS)
+          (cd "$archives" && sha256sum -- *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst *.appimage > SHA256SUMS)
       - name: Publish GitHub Release
         shell: bash
         env:
