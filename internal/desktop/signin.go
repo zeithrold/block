@@ -15,17 +15,19 @@ type SignInRequest struct {
 }
 
 type SignInStatus struct {
-	MicrosoftStep int                  `json:"microsoftStep"`
-	State         string               `json:"state"`
-	Verifying     bool                 `json:"verifying"`
-	Problem       string               `json:"problem"`
-	Account       string               `json:"account"`
-	Avatar        string               `json:"avatar"`
-	CanCancel     bool                 `json:"canCancel"`
-	RequestID     uint64               `json:"requestId"`
-	Authorization *SignInAuthorization `json:"authorization"`
-	Server        *SignInServer        `json:"server"`
-	Profiles      []string             `json:"profiles"`
+	AuthlibStep     int                  `json:"authlibStep"`
+	MicrosoftStep   int                  `json:"microsoftStep"`
+	State           string               `json:"state"`
+	Verifying       bool                 `json:"verifying"`
+	AuthlibUsername string               `json:"authlibUsername"`
+	Problem         string               `json:"problem"`
+	Account         string               `json:"account"`
+	Avatar          string               `json:"avatar"`
+	CanCancel       bool                 `json:"canCancel"`
+	RequestID       uint64               `json:"requestId"`
+	Authorization   *SignInAuthorization `json:"authorization"`
+	Server          *SignInServer        `json:"server"`
+	Profiles        []string             `json:"profiles"`
 }
 
 type SignInAuthorization struct {
@@ -72,7 +74,9 @@ func (s *Service) StartSignIn(request SignInRequest) (uint64, error) {
 		signIn.task, signIn.microsoft = task.SignInTask, &task
 	case "authlib":
 		var task engine.AuthlibSignInTask
-		task, err = s.engine.StartAuthlibSignIn(s.ctx, request.Server, true)
+		task, err = s.engine.StartAuthlibSignIn(s.ctx, request.Server, engine.AuthlibSignInOptions{
+			IncludeIcon: true, RetryCredentials: true,
+		})
 		signIn.task, signIn.authlib = task.SignInTask, &task
 	case "offline":
 		signIn.task, err = s.engine.StartOfflineSignIn(s.ctx, request.Name)
@@ -103,6 +107,9 @@ func (s *Service) SignIn(id uint64) (*SignInStatus, error) {
 	if signIn.microsoft != nil {
 		status.MicrosoftStep = engine.MicrosoftSignInStep(snapshot.Stage)
 	}
+	if signIn.authlib != nil {
+		status.AuthlibStep = engine.AuthlibSignInStep(snapshot.Stage)
+	}
 	if snapshot.State.Done() {
 		if name, avatar, ok := signIn.result(); ok {
 			status.Account, status.Avatar = name, avatar
@@ -125,6 +132,10 @@ func (s *Service) SignIn(id uint64) (*SignInStatus, error) {
 	if signIn.authlib != nil {
 		if request, ok := signIn.authlib.CredentialsRequest(snapshot.InputID); ok {
 			status.Server = &SignInServer{Name: request.ServerName, URL: request.ServerURL, Icon: request.ServerIcon}
+			status.AuthlibUsername = request.Username
+			if request.Rejected {
+				status.Problem = "authlib-credentials"
+			}
 		}
 		if request, ok := signIn.authlib.ProfileRequest(snapshot.InputID); ok {
 			status.Profiles = make([]string, 0, len(request.Profiles))

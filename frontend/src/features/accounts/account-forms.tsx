@@ -1,10 +1,10 @@
 import type { SignInServer } from '@bindings/desktop'
-import type { ReactElement } from 'react'
+import type { ReactElement, SubmitEvent } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { WizardActions } from '@/components/wizard'
@@ -58,39 +58,34 @@ export function AccountField({ provider, value, onSubmit, busy }: {
   )
 }
 
-export function AuthlibCredentials({ server, busy, onSubmit }: {
+export function AuthlibCredentials({ server, submitting, requestId, username, rejected, onSubmit }: {
   server: SignInServer
-  busy: boolean
+  requestId: number
+  username: string
+  rejected: boolean
+  submitting: boolean
   onSubmit: (username: string, password: string) => void
 }): ReactElement {
   const { t } = useTranslation()
   const id = useId()
+  const busy = submitting || requestId === 0
+  const errorId = rejected ? `${id}-error` : undefined
   const serverName = server.name === '' ? t('account.provider.authlib') : server.name
 
   return (
     <form
       id={`${id}-form`}
-      onSubmit={(event) => {
-        event.preventDefault()
-        const form = event.currentTarget
-        const data = new FormData(form)
-        const username = data.get('username')
-        const password = data.get('password')
-        if (typeof username === 'string' && username.trim() !== '' && typeof password === 'string' && password !== '') {
-          const field = form.elements.namedItem('password')
-          if (field instanceof HTMLInputElement) {
-            field.value = ''
-          }
-          onSubmit(username.trim(), password)
-        }
-      }}
+      onSubmit={(event) => { submitCredentials(event, onSubmit) }}
     >
       <FieldGroup>
-        <Field data-disabled={busy}>
+        <Field data-disabled={busy} data-invalid={rejected}>
           <FieldLabel htmlFor={`${id}-name`}>{t('account.authlib.username', { name: serverName })}</FieldLabel>
           <Input
             id={`${id}-name`}
             name="username"
+            defaultValue={username}
+            aria-invalid={rejected}
+            aria-describedby={errorId}
             autoComplete="username"
             maxLength={254}
             spellCheck={false}
@@ -99,25 +94,59 @@ export function AuthlibCredentials({ server, busy, onSubmit }: {
             required
           />
         </Field>
-        <AuthlibPassword id={`${id}-password`} serverName={serverName} busy={busy} />
+        <AuthlibPassword
+          key={requestId}
+          id={`${id}-password`}
+          serverName={serverName}
+          busy={busy}
+          rejected={rejected}
+          errorId={errorId}
+        />
+        {rejected && <FieldError id={errorId}>{t('failures.authlib-credentials.reason')}</FieldError>}
       </FieldGroup>
       <SubmitAction form={`${id}-form`} busy={busy} label={t('account.authlib.signIn')} />
     </form>
   )
 }
 
-function AuthlibPassword({ id, serverName, busy }: { id: string, serverName: string, busy: boolean }): ReactElement {
+function submitCredentials(
+  event: SubmitEvent<HTMLFormElement>,
+  onSubmit: (username: string, password: string) => void,
+): void {
+  event.preventDefault()
+  const form = event.currentTarget
+  const data = new FormData(form)
+  const username = data.get('username')
+  const password = data.get('password')
+  if (typeof username === 'string' && username.trim() !== '' && typeof password === 'string' && password !== '') {
+    const field = form.elements.namedItem('password')
+    if (field instanceof HTMLInputElement) {
+      field.value = ''
+    }
+    onSubmit(username.trim(), password)
+  }
+}
+
+function AuthlibPassword({ id, serverName, busy, rejected, errorId }: {
+  id: string
+  serverName: string
+  busy: boolean
+  rejected: boolean
+  errorId?: string
+}): ReactElement {
   const { t } = useTranslation()
   const [visible, setVisible] = useState(false)
   const Icon = visible ? EyeOff : Eye
   const label = t(visible ? 'account.authlib.hidePassword' : 'account.authlib.showPassword')
   return (
-    <Field data-disabled={busy}>
+    <Field data-disabled={busy} data-invalid={rejected}>
       <FieldLabel htmlFor={id}>{t('account.authlib.password', { name: serverName })}</FieldLabel>
       <InputGroup>
         <InputGroupInput
           id={id}
           name="password"
+          aria-invalid={rejected}
+          aria-describedby={errorId}
           type={visible && !busy ? 'text' : 'password'}
           autoComplete="off"
           maxLength={4096}

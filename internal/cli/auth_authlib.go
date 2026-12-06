@@ -24,7 +24,7 @@ func newAuthlibCommand() *cobra.Command {
 			var task engine.AuthlibSignInTask
 			err := withTaskProgress(cmd, launcher, "", func(ctx context.Context) (engine.TaskHandle, error) {
 				var err error
-				task, err = launcher.StartAuthlibSignIn(ctx, args[0], false)
+				task, err = launcher.StartAuthlibSignIn(ctx, args[0], engine.AuthlibSignInOptions{})
 				return task.TaskHandle, err
 			}, func(id engine.InputRequestID) error { return authlibInput(cmd, task, id) })
 			if err != nil {

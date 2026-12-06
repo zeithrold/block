@@ -1,16 +1,74 @@
+import type { SignInStatus } from '@bindings/desktop'
 import type { ReactElement } from 'react'
 import type { useAccountAttempt } from './use-account-attempt'
 import type { AuthlibStep } from './use-sign-in-status'
+import { Service } from '@bindings/desktop'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { WizardActions } from '@/components/wizard'
+import { AuthlibCredentials } from './account-forms'
 import { SignInBusy } from './sign-in-busy'
 import { SignInFailure } from './sign-in-failure'
+import { AuthlibTrace } from './sign-in-trace'
 
-export function AuthlibProfiles({ profiles, busy, onSubmit }: {
+type AuthlibProgressProps = Pick<
+  ReturnType<typeof useAccountAttempt>,
+  'status' | 'authlibStep' | 'busy' | 'run' | 'readFailed'
+> & {
+  id: number
+}
+
+export function AuthlibProgress(props: AuthlibProgressProps): ReactElement {
+  const { id, status, authlibStep, busy, run, readFailed } = props
+  const { state, requestId, profiles } = status
+  const server = credentialsServer(status, authlibStep)
+  const trace = <AuthlibTrace step={status.authlibStep} state="running" />
+  if (server !== null) {
+    return (
+      <>
+        {status.server === null && trace}
+        <AuthlibCredentials
+          key={id}
+          requestId={requestId}
+          server={server}
+          username={status.authlibUsername}
+          rejected={status.problem === 'authlib-credentials'}
+          submitting={busy}
+          onSubmit={(username, password) => {
+            run(async () => await Service.SubmitSignInCredentials(id, requestId, username, password))
+          }}
+        />
+      </>
+    )
+  }
+  if (profiles !== null) {
+    return (
+      <AuthlibProfiles
+        key={`${id}:${requestId}`}
+        profiles={profiles}
+        busy={busy || readFailed}
+        onSubmit={(index) => {
+          run(async () => await Service.SelectSignInProfile(id, requestId, index))
+        }}
+      />
+    )
+  }
+  return status.authlibStep > 0 && state !== 'cancelling'
+    ? trace
+    : <SignInBusy provider="authlib" state={state} verifying={false} />
+}
+
+function credentialsServer(status: SignInStatus, step: AuthlibStep | null) {
+  if (status.state === 'running' && status.authlibStep < 3 && step?.kind === 'credentials') {
+    return step.server
+  }
+  return status.server
+}
+
+function AuthlibProfiles({ profiles, busy, onSubmit }: {
   profiles: string[]
   busy: boolean
   onSubmit: (index: number) => void
@@ -65,6 +123,7 @@ export function AuthlibRetry({ attempt, step }: {
   }
   return (
     <>
+      <AuthlibTrace step={status.authlibStep} state="failed" />
       <SignInFailure problem={status.problem === '' ? 'unknown' : status.problem} card />
       {request === null
         ? null

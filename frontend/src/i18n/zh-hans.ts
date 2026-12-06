@@ -74,6 +74,28 @@ export const zhHans = {
       releaseServer: '松开鼠标以填入服务器地址',
       dropServerDescription: '支持浏览器链接或选中的网址文本。',
       dropServerError: '请拖入不含查询参数或片段的 HTTPS 服务器地址。',
+      trace: {
+        server: {
+          running: '正在查找 Authlib 服务器…',
+          done: '已找到 Authlib 服务器',
+          failed: '无法找到 Authlib 服务器',
+        },
+        credentials: {
+          running: '正在验证用户名和密码…',
+          done: '已验证用户名和密码',
+          failed: '无法验证用户名和密码',
+        },
+        profile: {
+          running: '正在准备 Minecraft 角色…',
+          done: '已准备好 Minecraft 角色',
+          failed: '无法准备 Minecraft 角色',
+        },
+        save: {
+          running: '正在保存账号…',
+          done: '已保存账号',
+          failed: '无法保存账号',
+        },
+      },
       discovering: '正在查找 Authlib 服务器…',
       credentialsTitle: '登录服务器',
       providerLabel: 'Authlib 验证提供商',

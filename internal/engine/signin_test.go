@@ -56,6 +56,9 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 			if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
 				return nil, err
 			}
+			if body.Username == "fixture-user" && body.Password == "wrong-password" {
+				return &http.Response{StatusCode: http.StatusForbidden, Body: http.NoBody}, nil
+			}
 			if body.Username != "fixture-user" || body.Password != "fixture-password" {
 				return nil, errors.New("unexpected fixture credentials")
 			}
@@ -80,7 +83,7 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	defer cancel()
 	sub := launcher.Subscribe()
 	defer sub.Close()
-	task, err := launcher.StartAuthlibSignIn(ctx, serverURL, true)
+	task, err := launcher.StartAuthlibSignIn(ctx, serverURL, AuthlibSignInOptions{IncludeIcon: true, RetryCredentials: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,6 +91,9 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	if request, ok := task.CredentialsRequest(first); !ok || request.ServerName != "Fixture Authlib" ||
 		request.ServerURL != serverURL || request.ServerIcon != "" {
 		t.Fatalf("unexpected credentials request %+v", request)
+	}
+	if step := AuthlibSignInStep(task.Snapshot().Stage); step != 1 {
+		t.Fatalf("expected discovery at the first prompt, got %d", step)
 	}
 	close(deliverIcon)
 	expectedIcon := "data:image/png;base64," + base64.StdEncoding.EncodeToString(icon.Bytes())
@@ -103,10 +109,24 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	if err := task.SelectProfile(first, profiles[1].ID); !errors.Is(err, ErrInputNotPending) {
 		t.Fatalf("a profile response passed the credentials prompt %v", err)
 	}
-	if err := task.ProvideCredentials(first, " fixture-user ", "fixture-password"); err != nil {
+	if err := task.ProvideCredentials(first, " fixture-user ", "wrong-password"); err != nil {
+		t.Fatal(err)
+	}
+	retry := nextSignInRequest(t, ctx, sub, task.TaskHandle)
+	if request, ok := task.CredentialsRequest(retry); !ok || retry == first ||
+		!request.Rejected || request.Username != "fixture-user" || request.ServerIcon != expectedIcon {
+		t.Fatalf("unexpected credential retry: %+v", request)
+	}
+	if err := task.ProvideCredentials(first, "fixture-user", "fixture-password"); !errors.Is(err, ErrInputNotPending) {
+		t.Fatalf("old credentials request was still accepted: %v", err)
+	}
+	if err := task.ProvideCredentials(retry, "fixture-user", "fixture-password"); err != nil {
 		t.Fatal(err)
 	}
 	second := nextSignInRequest(t, ctx, sub, task.TaskHandle)
+	if step := AuthlibSignInStep(task.Snapshot().Stage); step != 3 {
+		t.Fatalf("expected profile preparation at the profile prompt, got %d", step)
+	}
 	request, ok := task.ProfileRequest(second)
 	if !ok || len(request.Profiles) != 2 || request.Profiles[1] != profiles[1] || first == second {
 		t.Fatalf("unexpected profile request %+v", request)
@@ -116,6 +136,9 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	}
 	if err := task.Wait(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if step := AuthlibSignInStep(task.Snapshot().Stage); step != 4 {
+		t.Fatalf("expected save as the final phase, got %d", step)
 	}
 	account, ok := task.Result()
 	if !ok || account.Name != "Steve" || account.PlayerID != profiles[1].ID || account.Provider != "authlib" {

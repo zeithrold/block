@@ -132,14 +132,46 @@ func microsoftSignInError(err error, kind, nextStep string) error {
 }
 
 type (
-	AuthlibCredentialsRequest struct{ ServerName, ServerURL, ServerIcon string }
-	AuthlibProfile            = authlib.Profile
-	AuthlibProfileRequest     struct{ Profiles []AuthlibProfile }
+	AuthlibCredentialsRequest struct {
+		ServerName, ServerURL, ServerIcon string
+		Username                          string
+		Rejected                          bool
+	}
+	AuthlibProfile        = authlib.Profile
+	AuthlibProfileRequest struct{ Profiles []AuthlibProfile }
 )
 
 type authlibCredentials struct{ username, password string }
 
 type AuthlibSignInTask struct{ SignInTask }
+
+const (
+	discoveringAuthlibServer    = "Discovering Authlib server"
+	verifyingAuthlibCredentials = "Verifying credentials"
+	preparingAuthlibProfile     = "Preparing Minecraft profile"
+	savingAuthlibAccount        = "Saving Authlib account"
+)
+
+// AuthlibSignInStep returns the current Authlib phase, or zero before discovery.
+func AuthlibSignInStep(stage string) int {
+	switch stage {
+	case discoveringAuthlibServer:
+		return 1
+	case verifyingAuthlibCredentials:
+		return 2
+	case preparingAuthlibProfile:
+		return 3
+	case savingAuthlibAccount:
+		return 4
+	default:
+		return 0
+	}
+}
+
+type AuthlibSignInOptions struct {
+	IncludeIcon      bool
+	RetryCredentials bool
+}
 
 func (t AuthlibSignInTask) CredentialsRequest(id InputRequestID) (AuthlibCredentialsRequest, bool) {
 	request, ok := t.inputPayload(id).(AuthlibCredentialsRequest)
@@ -166,15 +198,15 @@ func (t AuthlibSignInTask) SelectProfile(id InputRequestID, profileID string) er
 	return t.submitInput(id, profileID)
 }
 
-func (e *Engine) StartAuthlibSignIn(ctx context.Context, address string, includeIcon bool) (AuthlibSignInTask, error) {
+func (e *Engine) StartAuthlibSignIn(ctx context.Context, address string, options AuthlibSignInOptions) (AuthlibSignInTask, error) {
 	task, err := e.tasks.start(ctx, taskSpec{
 		name: "Sign in to Authlib",
-		work: func(run taskRun) (any, error) { return authlibSignIn(run, address, includeIcon) },
+		work: func(run taskRun) (any, error) { return authlibSignIn(run, address, options) },
 	})
 	return AuthlibSignInTask{SignInTask{task}}, err
 }
 
-func authlibSignIn(run taskRun, address string, includeIcon bool) (Account, error) {
+func authlibSignIn(run taskRun, address string, options AuthlibSignInOptions) (Account, error) {
 	store, err := accounts.Open()
 	if err != nil {
 		return Account{}, signInError(err, "account-storage", "Check that Block can access your user configuration directory")
@@ -182,39 +214,16 @@ func authlibSignIn(run taskRun, address string, includeIcon bool) (Account, erro
 	if err := store.ProbeCredentials(); err != nil {
 		return Account{}, signInError(err, "credential-store", "Unlock or start your system credential store, then try again")
 	}
+	run.report(discoveringAuthlibServer)
 	server, err := authlib.Discover(run.ctx, address)
 	if err != nil {
 		return Account{}, authlibSignInError(err, "authlib-server")
 	}
-	request := AuthlibCredentialsRequest{ServerName: server.Name(), ServerURL: server.Root()}
-	var update func(context.Context) any
-	if includeIcon {
-		update = func(ctx context.Context) any {
-			icon := server.Icon(ctx)
-			if icon == "" {
-				return nil
-			}
-			presentation := request
-			presentation.ServerIcon = icon
-			return presentation
-		}
-	}
-	reply, err := run.awaitInputWithUpdate(run.ctx, request, update)
+	pending, err := authenticateAuthlib(run, server, options)
 	if err != nil {
 		return Account{}, err
 	}
-	login, ok := reply.(authlibCredentials)
-	if !ok {
-		return Account{}, errors.New("invalid Authlib credentials response")
-	}
-	run.report("Verifying credentials")
-	pending, err := server.Login(run.ctx, login.username, login.password)
-	if err != nil {
-		if authlib.CredentialsRejected(err) {
-			return Account{}, signInError(err, "authlib-credentials", "Check the username and password for this server")
-		}
-		return Account{}, authlibSignInError(err, "authlib-signin")
-	}
+	run.report(preparingAuthlibProfile)
 	profiles := pending.Profiles()
 	profileID := profiles[0].ID
 	if len(profiles) > 1 {
@@ -228,15 +237,56 @@ func authlibSignIn(run taskRun, address string, includeIcon bool) (Account, erro
 			return Account{}, errors.New("invalid Authlib profile response")
 		}
 	}
-	run.report("Preparing Minecraft profile")
 	account, credential, err := pending.Bind(run.ctx, profileID)
 	if err != nil {
 		return Account{}, authlibSignInError(err, "authlib-signin")
 	}
+	run.report(savingAuthlibAccount)
 	if err := store.AddAuthlibWithCommit(run.ctx, account, credential, server.Provider(), run.commit); err != nil {
 		return Account{}, signInError(err, "account-storage", "Check the system credential store and your account directory, then try again")
 	}
 	return account, nil
+}
+
+func authenticateAuthlib(run taskRun, server authlib.Client, options AuthlibSignInOptions) (authlib.PendingLogin, error) {
+	request := AuthlibCredentialsRequest{ServerName: server.Name(), ServerURL: server.Root()}
+	var update func(context.Context) any
+	if options.IncludeIcon {
+		update = func(ctx context.Context) any {
+			request.ServerIcon = server.Icon(ctx)
+			if request.ServerIcon == "" {
+				return nil
+			}
+			return request
+		}
+	}
+	for {
+		reply, err := run.awaitInputWithUpdate(run.ctx, request, update)
+		if err != nil {
+			return authlib.PendingLogin{}, err
+		}
+		update = nil
+		login, ok := reply.(authlibCredentials)
+		if !ok {
+			return authlib.PendingLogin{}, errors.New("invalid Authlib credentials response")
+		}
+		run.report(verifyingAuthlibCredentials)
+		pending, err := server.Login(run.ctx, login.username, login.password)
+		if err == nil {
+			return pending, nil
+		}
+		if errors.Is(err, authlib.ErrNoProfiles) {
+			run.report(preparingAuthlibProfile)
+		}
+		if !authlib.CredentialsRejected(err) {
+			return authlib.PendingLogin{}, authlibSignInError(err, "authlib-signin")
+		}
+		if !options.RetryCredentials {
+			return authlib.PendingLogin{}, signInError(err, "authlib-credentials", "Check the username and password for this server")
+		}
+		request.Username, request.Rejected = login.username, true
+		run.report("")
+	}
 }
 
 func authlibSignInError(err error, kind string) error {

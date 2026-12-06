@@ -13,15 +13,15 @@ import { ActionMenuList } from '@/components/action-menu-list'
 import { Button } from '@/components/ui/button'
 import { Wizard, WizardActions } from '@/components/wizard'
 import { WizardStep } from '@/components/wizard-step'
-import { AccountField, AuthlibCredentials } from './account-forms'
+import { AccountField } from './account-forms'
 import { AuthlibServerCard } from './authlib-server-card'
-import { AuthlibProfiles, AuthlibRetry } from './authlib-steps'
+import { AuthlibProgress, AuthlibRetry } from './authlib-steps'
 import { MicrosoftPrompt } from './microsoft-prompt'
 import { MicrosoftStart } from './microsoft-start'
-import { MicrosoftTrace } from './microsoft-trace'
 import { SignInBusy } from './sign-in-busy'
 import { SignInFailure } from './sign-in-failure'
 import { SignInSuccess } from './sign-in-success'
+import { AuthlibTrace, MicrosoftTrace } from './sign-in-trace'
 import { useAccountAttempt } from './use-account-attempt'
 
 const providers = [
@@ -194,22 +194,25 @@ function ProviderBody({ provider, attempt, activeId }: {
       provider={provider}
       busy={busy}
       problem={problem}
+      step={status.authlibStep}
       request={request}
       start={(options) => { start(provider, options) }}
     />
   )
 }
 
-function SignInStart({ provider, busy, problem, request, start }: {
+function SignInStart({ provider, busy, problem, step, request, start }: {
   provider: 'authlib' | 'offline'
   busy: boolean
   problem: string
+  step: number
   request: SignInRequest | null
   start: (options: Partial<SignInRequest>) => void
 }): ReactElement {
   const value = (provider === 'offline' ? request?.name : request?.server) ?? ''
   return (
     <>
+      {problem !== '' && <AuthlibTrace step={step} state="failed" />}
       {problem === '' ? null : <SignInFailure problem={problem} card={provider === 'authlib'} />}
       <AccountField
         provider={provider}
@@ -226,6 +229,7 @@ type SignInProgressProps = {
   provider: Provider
   status: SignInStatus
   authorization: AuthorizationPrompt | null
+  authlibStep: AuthlibStep | null
   busy: boolean
   actionFailed: boolean
   readFailed: boolean
@@ -250,34 +254,13 @@ function SignInProgress(props: SignInProgressProps): ReactElement {
 }
 
 function SignInStep(props: SignInProgressProps): ReactElement {
-  const { id, provider, status, authorization, busy, run, switchMicrosoftMethod } = props
-  const { server, profiles, state, requestId, verifying } = status
+  const { id, provider, status, authorization, busy, switchMicrosoftMethod } = props
+  const { state, verifying } = status
   if (status.microsoftStep > 0 && state !== 'cancelling') {
     return <MicrosoftTrace step={status.microsoftStep} state="running" />
   }
-  if (server !== null) {
-    return (
-      <AuthlibCredentials
-        key={`${id}:${requestId}`}
-        server={server}
-        busy={busy}
-        onSubmit={(username, password) => {
-          run(async () => await Service.SubmitSignInCredentials(id, requestId, username, password))
-        }}
-      />
-    )
-  }
-  if (profiles !== null) {
-    return (
-      <AuthlibProfiles
-        key={`${id}:${requestId}`}
-        profiles={profiles}
-        busy={busy || props.readFailed}
-        onSubmit={(index) => {
-          run(async () => await Service.SelectSignInProfile(id, requestId, index))
-        }}
-      />
-    )
+  if (provider === 'authlib') {
+    return <AuthlibProgress {...props} />
   }
   if (authorization !== null && !verifying && (state === 'running' || state === 'waiting-for-input')) {
     return (

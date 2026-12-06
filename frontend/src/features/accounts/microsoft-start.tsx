@@ -3,9 +3,9 @@ import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { WizardActions } from '@/components/wizard'
-import { MicrosoftTrace } from './microsoft-trace'
 import { SignInBusy } from './sign-in-busy'
 import { SignInFailure } from './sign-in-failure'
+import { MicrosoftTrace } from './sign-in-trace'
 
 export function MicrosoftStart({ busy, problem, step, request, start }: {
   busy: boolean

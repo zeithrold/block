@@ -80,6 +80,28 @@ export const en = {
       releaseServer: 'Release to fill Server URL',
       dropServerDescription: 'Use a browser link or selected URL text.',
       dropServerError: 'Drop an HTTPS server address without a query or fragment.',
+      trace: {
+        server: {
+          running: 'Finding the Authlib server…',
+          done: 'Authlib server found',
+          failed: 'Could not find the Authlib server',
+        },
+        credentials: {
+          running: 'Verifying credentials…',
+          done: 'Credentials verified',
+          failed: 'Could not verify credentials',
+        },
+        profile: {
+          running: 'Preparing Minecraft profile…',
+          done: 'Minecraft profile prepared',
+          failed: 'Could not prepare the Minecraft profile',
+        },
+        save: {
+          running: 'Saving the account…',
+          done: 'Account saved',
+          failed: 'Could not save the account',
+        },
+      },
       discovering: 'Looking up the Authlib server…',
       credentialsTitle: 'Sign in to your server',
       providerLabel: 'Authlib verification provider',

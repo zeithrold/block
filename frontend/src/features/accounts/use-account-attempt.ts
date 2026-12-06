@@ -22,8 +22,10 @@ type Attempt = {
 
 const pendingSignIn: SignInStatus = {
   microsoftStep: 0,
+  authlibStep: 0,
   state: 'running',
   problem: '',
+  authlibUsername: '',
   account: '',
   avatar: '',
   authorization: null,

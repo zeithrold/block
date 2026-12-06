@@ -74,6 +74,28 @@ export const zhHant = {
       releaseServer: '放開滑鼠以填入伺服器網址',
       dropServerDescription: '支援瀏覽器連結或選取的網址文字。',
       dropServerError: '請拖入不含查詢參數或片段的 HTTPS 伺服器位址。',
+      trace: {
+        server: {
+          running: '正在尋找 Authlib 伺服器…',
+          done: '已找到 Authlib 伺服器',
+          failed: '無法找到 Authlib 伺服器',
+        },
+        credentials: {
+          running: '正在驗證使用者名稱和密碼…',
+          done: '已驗證使用者名稱和密碼',
+          failed: '無法驗證使用者名稱和密碼',
+        },
+        profile: {
+          running: '正在準備 Minecraft 角色…',
+          done: '已準備好 Minecraft 角色',
+          failed: '無法準備 Minecraft 角色',
+        },
+        save: {
+          running: '正在儲存帳號…',
+          done: '已儲存帳號',
+          failed: '無法儲存帳號',
+        },
+      },
       discovering: '正在尋找 Authlib 伺服器…',
       credentialsTitle: '登入伺服器',
       providerLabel: 'Authlib 驗證提供者',
