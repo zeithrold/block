@@ -28,7 +28,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
-	"strings"
 )
 
 const (
@@ -72,21 +71,20 @@ func run(ctx context.Context, args []string) error {
 		return errors.New("usage: go run ./cmd/build run [--dev] or go run ./cmd/build <os> <arch> <output-directory>")
 	}
 	targetOS, arch := args[0], args[1]
-	extension := ".zip"
+	var name string
 	switch targetOS + "/" + arch {
-	case "darwin/universal", "windows/amd64", "windows/arm64":
-	case "linux/amd64", "linux/arm64":
-		extension = ".tar.gz"
+	case "darwin/universal":
+		name = "Block-macOS-Universal.zip"
+	case "windows/amd64":
+		name = "Block-Windows-AMD64.zip"
+	case "windows/arm64":
+		name = "Block-Windows-ARM64.zip"
+	case "linux/amd64":
+		name = "Block-Linux-AMD64.tar.gz"
+	case "linux/arm64":
+		name = "Block-Linux-ARM64.tar.gz"
 	default:
 		return fmt.Errorf("unsupported desktop target %s/%s", targetOS, arch)
-	}
-	version := os.Getenv("BLOCK_VERSION")
-	if version == "" {
-		version = "dev"
-	}
-	name := fmt.Sprintf("block-desktop_%s_%s_%s%s", strings.TrimPrefix(version, "v"), targetOS, arch, extension)
-	if !filepath.IsLocal(name) || filepath.Base(name) != name {
-		return errors.New("BLOCK_VERSION must fit in a single archive filename")
 	}
 
 	ldflags, err := linkFlags()
