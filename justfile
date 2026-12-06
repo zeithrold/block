@@ -13,7 +13,8 @@ desktop-frontend:
     cd cmd/block && mise exec -- pnpm --dir ../../frontend build
 
 desktop: desktop-frontend
-    go run -tags desktop,production ./cmd/block
+    go build -tags desktop,production -o dist/desktop-local/ ./cmd/block
+    ./dist/desktop-local/block{{ if os() == "windows" { ".exe" } else { "" } }}
 
 desktop-dev:
     cd cmd/block && GOTOOLCHAIN=go1.26.10 mise exec -- wails3 dev -config wails-dev.yml -port 9245

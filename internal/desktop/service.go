@@ -2,34 +2,22 @@ package desktop
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
 	"sync"
 
-	"github.com/zeithrold/block/internal/config"
 	"github.com/zeithrold/block/internal/engine"
 )
 
-type preferences struct {
-	Workspace string `toml:"workspace"`
-}
-
 type Service struct {
-	ctx             context.Context
-	preferencesPath string
-	pickDirectory   func() (string, error)
-	notify          func()
-
-	mu        sync.Mutex
+	ctx       context.Context
 	workspace string
 	engine    *engine.Engine
-	tasks     []*trackedTask
-	nextID    uint64
-	picking   bool
-	closed    bool
-	workers   sync.WaitGroup
+	notify    func()
+
+	mu      sync.Mutex
+	tasks   []*trackedTask
+	nextID  uint64
+	closed  bool
+	workers sync.WaitGroup
 }
 
 type Game struct {
@@ -52,81 +40,8 @@ type JavaChoice struct {
 	Problem string `json:"problem"`
 }
 
-func New(ctx context.Context, pickDirectory func() (string, error), notify func()) (*Service, func(), func() bool, error) {
-	dir, err := config.UserDir()
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	s := &Service{ctx: ctx, preferencesPath: filepath.Join(dir, "desktop.toml"), pickDirectory: pickDirectory, notify: notify}
-	var saved preferences
-	if err := config.ReadTOML(s.preferencesPath, &saved); err != nil {
-		return nil, nil, nil, err
-	}
-	if filepath.IsAbs(saved.Workspace) {
-		s.setWorkspace(saved.Workspace)
-	}
-	return s, s.close, s.hasActiveTasks, nil
-}
-
-func (s *Service) Workspace() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.workspace
-}
-
-func (s *Service) ChooseWorkspace() (string, error) {
-	s.mu.Lock()
-	if s.closed || s.picking || s.activeLocked() {
-		s.mu.Unlock()
-		return "", errors.New("finish the current task or directory selection before changing workspaces")
-	}
-	s.picking = true
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		s.picking = false
-		s.mu.Unlock()
-	}()
-
-	path, err := s.pickDirectory()
-	if err != nil || path == "" {
-		return s.Workspace(), err
-	}
-	path, err = filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return "", err
-	}
-	if !info.IsDir() || filepath.Base(path) == ".minecraft" {
-		return "", errors.New("choose the directory that contains .minecraft")
-	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		return "", errors.New("the application is closing")
-	}
-	if path == s.workspace {
-		return path, nil
-	}
-	if err := writePreferences(s.preferencesPath, preferences{Workspace: path}); err != nil {
-		return "", fmt.Errorf("remember workspace: %w", err)
-	}
-	if s.engine != nil {
-		s.engine.Close()
-	}
-	s.setWorkspace(path)
-	return path, nil
-}
-
-// setWorkspace runs before publishing the service or while its mutex is held.
-func (s *Service) setWorkspace(path string) {
-	s.workspace = path
-	s.engine = engine.New(path)
-	s.tasks = nil
+func New(ctx context.Context, workspace string, notify func()) (*Service, func(), func() bool) {
+	s := &Service{ctx: ctx, workspace: workspace, engine: engine.New(workspace), notify: notify}
 	sub := s.engine.Subscribe()
 	s.workers.Go(func() {
 		defer sub.Close()
@@ -137,27 +52,21 @@ func (s *Service) setWorkspace(path string) {
 			s.notify()
 		}
 	})
+	return s, s.close, s.hasActiveTasks
 }
+
+func (s *Service) Workspace() string { return s.workspace }
 
 func (s *Service) close() {
 	s.mu.Lock()
 	s.closed = true
-	activeEngine := s.engine
 	s.mu.Unlock()
-	if activeEngine != nil {
-		activeEngine.Close()
-	}
+	s.engine.Close()
 	s.workers.Wait()
 }
 
 func (s *Service) ListVersions() ([]Game, error) {
-	s.mu.Lock()
-	selected := s.engine
-	s.mu.Unlock()
-	if selected == nil {
-		return []Game{}, nil
-	}
-	versions, err := selected.InstalledVersions()
+	versions, err := s.engine.InstalledVersions()
 	if err != nil {
 		return nil, err
 	}

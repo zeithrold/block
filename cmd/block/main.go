@@ -25,19 +25,19 @@ func main() {
 }
 
 func run() error {
+	workspace, err := startupWorkspace()
+	if err != nil {
+		return err
+	}
+	if err := os.Chdir(workspace); err != nil {
+		return fmt.Errorf("enter Block workspace: %w", err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	var app *application.App
 	var window *application.WebviewWindow
-	service, closeService, hasActiveTasks, err := desktop.New(ctx, func() (string, error) {
-		return app.Dialog.OpenFile().SetTitle("Choose a Block workspace").
-			CanChooseDirectories(true).CanChooseFiles(false).AttachToWindow(window).PromptForSingleSelection()
-	}, func() {
+	service, closeService, hasActiveTasks := desktop.New(ctx, workspace, func() {
 		app.Event.Emit("block:tasks-changed")
 	})
-	if err != nil {
-		cancel()
-		return err
-	}
 	stop := func() {
 		cancel()
 		closeService()

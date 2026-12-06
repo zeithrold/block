@@ -25,21 +25,15 @@ func TestWorkspaceAndTaskResults(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	updates := make(chan struct{}, 1)
-	service, closeService, _, err := New(ctx, func() (string, error) { return workspace, nil }, func() {
+	service, closeService, _ := New(ctx, workspace, func() {
 		select {
 		case updates <- struct{}{}:
 		default:
 		}
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	defer closeService()
-	if _, err := service.StartLaunch(LaunchRequest{Version: "fixture"}); err == nil {
-		t.Fatal("launch accepted without a workspace")
-	}
-	if got, err := service.ChooseWorkspace(); got != workspace || err != nil {
-		t.Fatalf("workspace = %q, %v", got, err)
+	if got := service.Workspace(); got != workspace {
+		t.Fatalf("workspace = %q", got)
 	}
 	versions, err := service.ListVersions()
 	if err != nil || len(versions) != 1 || versions[0].ID != "fixture" {
@@ -69,14 +63,5 @@ func TestWorkspaceAndTaskResults(t *testing.T) {
 		case <-ctx.Done():
 			t.Fatalf("did not observe completed tasks: %+v", tasks)
 		}
-	}
-
-	reopened, closeReopened, _, err := New(ctx, nil, func() {})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer closeReopened()
-	if got := reopened.Workspace(); got != workspace {
-		t.Fatalf("remembered workspace = %q", got)
 	}
 }

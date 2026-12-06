@@ -47,8 +47,8 @@ type trackedTask struct {
 func (s *Service) StartLaunch(request LaunchRequest) (uint64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.canStartLocked(); err != nil {
-		return 0, err
+	if s.closed {
+		return 0, errors.New("the application is closing")
 	}
 	output := &logTail{}
 	handle, err := s.engine.StartLaunch(s.ctx, engine.LaunchRequest(request), engine.LaunchOutput{Stdout: output, Stderr: output})
@@ -63,8 +63,8 @@ func (s *Service) StartLaunch(request LaunchRequest) (uint64, error) {
 func (s *Service) StartDoctor(request LaunchRequest) (uint64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.canStartLocked(); err != nil {
-		return 0, err
+	if s.closed {
+		return 0, errors.New("the application is closing")
 	}
 	task, err := s.engine.StartDoctor(s.ctx, engine.LaunchRequest(request))
 	if err != nil {
@@ -73,18 +73,6 @@ func (s *Service) StartDoctor(request LaunchRequest) (uint64, error) {
 	return s.trackLocked(request.Version, task.TaskHandle, nil, func() ([]engine.Diagnostic, error) {
 		return task.WaitReport(context.Background())
 	}), nil
-}
-
-func (s *Service) canStartLocked() error {
-	switch {
-	case s.closed:
-		return errors.New("the application is closing")
-	case s.picking:
-		return errors.New("finish selecting the workspace first")
-	case s.engine == nil:
-		return errors.New("choose a workspace first")
-	}
-	return nil
 }
 
 func (s *Service) trackLocked(version string, handle engine.TaskHandle, output *logTail, wait func() ([]engine.Diagnostic, error)) uint64 {
