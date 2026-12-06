@@ -148,6 +148,32 @@ type authlibCredentials struct{ username, password string }
 
 type AuthlibSignInTask struct{ SignInTask }
 
+type AuthlibSignInResult struct {
+	Account
+	Avatar string
+	server authlib.Client
+}
+
+func (t AuthlibSignInTask) Profile() (AuthlibSignInResult, bool) {
+	return taskResult[AuthlibSignInResult](t.TaskHandle)
+}
+
+func (t AuthlibSignInTask) Result() (Account, bool) {
+	result, ok := t.Profile()
+	return result.Account, ok
+}
+
+func (t AuthlibSignInTask) SavedAvatar(ctx context.Context) string {
+	result, ok := t.Profile()
+	if !ok {
+		return ""
+	}
+	if result.Avatar != "" {
+		return result.Avatar
+	}
+	return result.server.ProfileAvatar(ctx, result.PlayerID)
+}
+
 const (
 	discoveringAuthlibServer    = "Discovering Authlib server"
 	verifyingAuthlibCredentials = "Verifying credentials"
@@ -210,49 +236,44 @@ func (e *Engine) StartAuthlibSignIn(ctx context.Context, address string, options
 	return AuthlibSignInTask{SignInTask{task}}, err
 }
 
-func authlibSignIn(run taskRun, address string, options AuthlibSignInOptions) (Account, error) {
+func authlibSignIn(run taskRun, address string, options AuthlibSignInOptions) (AuthlibSignInResult, error) {
 	store, err := accounts.Open()
 	if err != nil {
-		return Account{}, signInError(err, "account-storage", "Check that Block can access your user configuration directory")
+		return AuthlibSignInResult{}, signInError(err, "account-storage", "Check that Block can access your user configuration directory")
 	}
 	if err := store.ProbeCredentials(); err != nil {
-		return Account{}, signInError(err, "credential-store", "Unlock or start your system credential store, then try again")
+		return AuthlibSignInResult{}, signInError(err, "credential-store", "Unlock or start your system credential store, then try again")
 	}
 	run.report(discoveringAuthlibServer)
 	server, err := authlib.Discover(run.ctx, address)
 	if err != nil {
-		return Account{}, authlibSignInError(err, "authlib-server")
+		return AuthlibSignInResult{}, authlibSignInError(err, "authlib-server")
 	}
 	pending, err := authenticateAuthlib(run, server, options)
 	if err != nil {
-		return Account{}, err
+		return AuthlibSignInResult{}, err
 	}
 	run.report(preparingAuthlibProfile)
 	profiles := pending.Profiles()
-	profileID := profiles[0].ID
+	profileID, avatar := profiles[0].ID, ""
 	if len(profiles) > 1 {
-		reply, err := awaitAuthlibProfile(run, server, profiles, options.IncludeProfileAvatars)
+		profileID, avatar, err = awaitAuthlibProfile(run, server, profiles, options.IncludeProfileAvatars)
 		if err != nil {
-			return Account{}, err
-		}
-		var ok bool
-		profileID, ok = reply.(string)
-		if !ok {
-			return Account{}, errors.New("invalid Authlib profile response")
+			return AuthlibSignInResult{}, err
 		}
 	}
 	account, credential, err := pending.Bind(run.ctx, profileID)
 	if err != nil {
-		return Account{}, authlibSignInError(err, "authlib-signin")
+		return AuthlibSignInResult{}, authlibSignInError(err, "authlib-signin")
 	}
 	run.report(savingAuthlibAccount)
 	if err := store.AddAuthlibWithCommit(run.ctx, account, credential, server.Provider(), run.commit); err != nil {
-		return Account{}, signInError(err, "account-storage", "Check the system credential store and your account directory, then try again")
+		return AuthlibSignInResult{}, signInError(err, "account-storage", "Check the system credential store and your account directory, then try again")
 	}
-	return account, nil
+	return AuthlibSignInResult{Account: account, Avatar: avatar, server: server}, nil
 }
 
-func awaitAuthlibProfile(run taskRun, server authlib.Client, profiles []AuthlibProfile, includeAvatars bool) (any, error) {
+func awaitAuthlibProfile(run taskRun, server authlib.Client, profiles []AuthlibProfile, includeAvatars bool) (string, string, error) {
 	request := AuthlibProfileRequest{Profiles: profiles}
 	if includeAvatars {
 		ctx, cancel := context.WithCancel(run.ctx)
@@ -261,7 +282,15 @@ func awaitAuthlibProfile(run taskRun, server authlib.Client, profiles []AuthlibP
 			ctx: ctx, server: server, slots: make(chan struct{}, 3), loads: make(map[string]*avatarLoad),
 		}
 	}
-	return run.awaitInput(request)
+	reply, err := run.awaitInput(request)
+	if err != nil {
+		return "", "", err
+	}
+	id, ok := reply.(string)
+	if !ok {
+		return "", "", errors.New("invalid Authlib profile response")
+	}
+	return id, request.avatars.cached(id), nil
 }
 
 func authenticateAuthlib(run taskRun, server authlib.Client, options AuthlibSignInOptions) (authlib.PendingLogin, error) {

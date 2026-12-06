@@ -32,7 +32,7 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	if err := png.Encode(&icon, image.NewRGBA(image.Rect(0, 0, 32, 32))); err != nil {
 		t.Fatal(err)
 	}
-	var avatarHits atomic.Int32
+	var avatarHits, selectedAvatarHits atomic.Int32
 	avatarWaiting := make(chan struct{})
 	avatarCancelled := make(chan struct{})
 	var skinTexture bytes.Buffer
@@ -43,6 +43,10 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	encoded, err := json.Marshal(profiles)
 	if err != nil {
 		t.Fatal(err)
+	}
+	texture := base64.StdEncoding.EncodeToString([]byte(`{"textures":{"SKIN":{"url":"https://auth.example.test/skin.png"}}}`))
+	profileReply := func(id string) *http.Response {
+		return signInFixtureReply(fmt.Sprintf(`{"id":%q,"properties":[{"name":"textures","value":%q}]}`, id, texture))
 	}
 	launcher := signInFixture(t, func(req *http.Request) (*http.Response, error) {
 		switch req.URL.Path {
@@ -61,14 +65,16 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 			return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody}, nil
 		case "/api/sessionserver/session/minecraft/profile/" + profiles[0].ID:
 			avatarHits.Add(1)
-			texture := base64.StdEncoding.EncodeToString([]byte(`{"textures":{"SKIN":{"url":"https://auth.example.test/skin.png"}}}`))
-			return signInFixtureReply(fmt.Sprintf(`{"id":%q,"properties":[{"name":"textures","value":%q}]}`, profiles[0].ID, texture)), nil
+			return profileReply(profiles[0].ID), nil
 		case "/skin.png":
 			if req.Header.Get("Authorization") != "" {
 				t.Error("profile media received authorization")
 			}
 			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(skinTexture.Bytes()))}, nil
 		case "/api/sessionserver/session/minecraft/profile/" + profiles[1].ID:
+			if selectedAvatarHits.Add(1) > 1 {
+				return profileReply(profiles[1].ID), nil
+			}
 			close(avatarWaiting)
 			<-req.Context().Done()
 			close(avatarCancelled)
@@ -188,6 +194,12 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	account, ok := task.Result()
 	if !ok || account.Name != "Steve" || account.PlayerID != profiles[1].ID || account.Provider != "authlib" {
 		t.Fatalf("unexpected signed-in account %+v", account)
+	}
+	if selectedAvatarHits.Load() != 1 {
+		t.Fatal("saving the account fetched a skin before the result requested it")
+	}
+	if got := task.SavedAvatar(ctx); got != avatar || selectedAvatarHits.Load() != 2 {
+		t.Fatal("saved account avatar did not load the selected profile")
 	}
 	if status, err := launcher.DefaultAccountStatus(); err != nil || status.State != "credentials_saved" || status.Account == nil || *status.Account != account {
 		t.Fatalf("unexpected account status %+v, %v", status, err)

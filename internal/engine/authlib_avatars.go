@@ -30,6 +30,25 @@ func (t AuthlibSignInTask) ProfileAvatar(ctx context.Context, id InputRequestID,
 	return request.avatars.load(ctx, request.Profiles[index].ID)
 }
 
+// cached reads only finished work so saving never waits for an avatar.
+func (a *authlibAvatars) cached(id string) string {
+	if a == nil {
+		return ""
+	}
+	a.mu.Lock()
+	entry := a.loads[id]
+	a.mu.Unlock()
+	if entry == nil {
+		return ""
+	}
+	select {
+	case <-entry.done:
+		return entry.value
+	default:
+		return ""
+	}
+}
+
 func (a *authlibAvatars) load(ctx context.Context, id string) string {
 	a.mu.Lock()
 	entry := a.loads[id]

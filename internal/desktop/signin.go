@@ -53,6 +53,10 @@ func (s *desktopSignIn) result() (string, string, bool) {
 		result, ok := s.microsoft.Profile()
 		return result.Name, result.Avatar, ok
 	}
+	if s.authlib != nil {
+		result, ok := s.authlib.Profile()
+		return result.Name, result.Avatar, ok
+	}
 	account, ok := s.task.Result()
 	return account.Name, "", ok
 }
@@ -173,6 +177,16 @@ func (s *Service) LoadSignInProfileAvatar(ctx context.Context, id, requestID uin
 		return ""
 	}
 	return signIn.authlib.ProfileAvatar(ctx, engine.InputRequestID(requestID), index)
+}
+
+func (s *Service) LoadSavedAuthlibAvatar(ctx context.Context, id uint64) string {
+	s.mu.Lock()
+	signIn := s.signIn
+	s.mu.Unlock()
+	if signIn == nil || signIn.id != id || signIn.authlib == nil {
+		return ""
+	}
+	return signIn.authlib.SavedAvatar(ctx)
 }
 
 func (s *Service) SelectSignInProfile(id, requestID uint64, index int) error {

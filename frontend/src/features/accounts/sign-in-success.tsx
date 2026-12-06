@@ -1,18 +1,20 @@
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactElement, ReactNode, Ref } from 'react'
 import type { en } from '@/i18n/en'
-import { Check, Server } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item'
 import { WizardActions } from '@/components/wizard'
 import { WizardStep } from '@/components/wizard-step'
+import { useVisibleAuthlibAvatar } from './use-visible-authlib-avatar'
 
-export function SignInSuccess({ provider, account, avatar, serverName, onFinish }: {
+export function SignInSuccess({ provider, account, avatar, serverName, attemptId, onFinish }: {
   provider: keyof typeof en.account.provider
   account: string
   avatar: string
   serverName?: string
+  attemptId: number | null
   onFinish: () => void
 }): ReactElement {
   const { t } = useTranslation()
@@ -37,9 +39,9 @@ export function SignInSuccess({ provider, account, avatar, serverName, onFinish 
       <AccountSummary
         name={account}
         description={microsoft ? t('account.microsoft.accountLabel') : authlibLabel}
-        media={microsoft
-          ? <SkinAvatar name={account} avatar={avatar} />
-          : <ItemMedia variant="icon" aria-hidden="true"><Server /></ItemMedia>}
+        media={provider === 'authlib' && attemptId !== null
+          ? <AuthlibSavedAvatar name={account} avatar={avatar} attemptId={attemptId} />
+          : <SkinAvatar name={account} avatar={avatar} />}
       />
       {actions}
     </WizardStep>
@@ -64,9 +66,22 @@ function AccountSummary({ name, description, media }: {
   )
 }
 
-function SkinAvatar({ name, avatar }: { name: string, avatar: string }): ReactElement {
+function AuthlibSavedAvatar({ name, avatar, attemptId }: {
+  name: string
+  avatar: string
+  attemptId: number
+}): ReactElement {
+  const { targetRef, skin } = useVisibleAuthlibAvatar(attemptId, undefined, avatar === '')
+  return <SkinAvatar name={name} avatar={avatar === '' ? skin : avatar} avatarRef={targetRef} />
+}
+
+function SkinAvatar({ name, avatar, avatarRef }: {
+  name: string
+  avatar: string
+  avatarRef?: Ref<HTMLSpanElement>
+}): ReactElement {
   return (
-    <Avatar size="lg" aria-hidden="true" className="overflow-hidden rounded-md after:rounded-md">
+    <Avatar ref={avatarRef} size="lg" aria-hidden="true" className="overflow-hidden rounded-md after:rounded-md">
       {avatar !== '' && (
         <AvatarImage
           src={`data:image/png;base64,${avatar}`}

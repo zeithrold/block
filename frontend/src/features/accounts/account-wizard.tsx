@@ -116,6 +116,7 @@ function ProviderWizard({ provider, attempt, onBack, onFinish }: {
         provider={provider}
         account={status.account}
         avatar={status.avatar}
+        attemptId={id}
         serverName={authlibStep?.server?.name}
         onFinish={onFinish}
       />
