@@ -75,7 +75,7 @@ func (s *Service) StartSignIn(request SignInRequest) (uint64, error) {
 	case "authlib":
 		var task engine.AuthlibSignInTask
 		task, err = s.engine.StartAuthlibSignIn(s.ctx, request.Server, engine.AuthlibSignInOptions{
-			IncludeIcon: true, RetryCredentials: true,
+			IncludeIcon: true, IncludeProfileAvatars: true, RetryCredentials: true,
 		})
 		signIn.task, signIn.authlib = task.SignInTask, &task
 	case "offline":
@@ -163,6 +163,16 @@ func (s *Service) SubmitSignInCredentials(id, requestID uint64, username, passwo
 		return engine.ErrInputNotPending
 	}
 	return s.signIn.authlib.ProvideCredentials(engine.InputRequestID(requestID), username, password)
+}
+
+func (s *Service) LoadSignInProfileAvatar(ctx context.Context, id, requestID uint64, index int) string {
+	s.mu.Lock()
+	signIn := s.signIn
+	s.mu.Unlock()
+	if signIn == nil || signIn.id != id || signIn.authlib == nil {
+		return ""
+	}
+	return signIn.authlib.ProfileAvatar(ctx, engine.InputRequestID(requestID), index)
 }
 
 func (s *Service) SelectSignInProfile(id, requestID uint64, index int) error {

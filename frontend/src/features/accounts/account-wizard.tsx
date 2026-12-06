@@ -156,7 +156,7 @@ function providerHeading(
   }
   if (authlibStep !== null) {
     return authlibStep.kind === 'profiles'
-      ? { title: t('account.authlib.profiles'), description: authlibStep.server?.url }
+      ? { title: t('account.authlib.profiles'), description: authlibStep.server?.url, scrollBody: true }
       : { title: t('account.authlib.credentialsTitle') }
   }
   return {

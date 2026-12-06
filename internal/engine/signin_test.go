@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,6 +30,13 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	}
 	var icon bytes.Buffer
 	if err := png.Encode(&icon, image.NewRGBA(image.Rect(0, 0, 32, 32))); err != nil {
+		t.Fatal(err)
+	}
+	var avatarHits atomic.Int32
+	avatarWaiting := make(chan struct{})
+	avatarCancelled := make(chan struct{})
+	var skinTexture bytes.Buffer
+	if err := png.Encode(&skinTexture, image.NewRGBA(image.Rect(0, 0, 64, 64))); err != nil {
 		t.Fatal(err)
 	}
 	deliverIcon := make(chan struct{})
@@ -51,6 +59,20 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 			}
 		case "/favicon.ico":
 			return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody}, nil
+		case "/api/sessionserver/session/minecraft/profile/" + profiles[0].ID:
+			avatarHits.Add(1)
+			texture := base64.StdEncoding.EncodeToString([]byte(`{"textures":{"SKIN":{"url":"https://auth.example.test/skin.png"}}}`))
+			return signInFixtureReply(fmt.Sprintf(`{"id":%q,"properties":[{"name":"textures","value":%q}]}`, profiles[0].ID, texture)), nil
+		case "/skin.png":
+			if req.Header.Get("Authorization") != "" {
+				t.Error("profile media received authorization")
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(skinTexture.Bytes()))}, nil
+		case "/api/sessionserver/session/minecraft/profile/" + profiles[1].ID:
+			close(avatarWaiting)
+			<-req.Context().Done()
+			close(avatarCancelled)
+			return nil, req.Context().Err()
 		case "/api/authserver/authenticate":
 			var body struct{ Username, Password, ClientToken string }
 			if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
@@ -83,7 +105,9 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	defer cancel()
 	sub := launcher.Subscribe()
 	defer sub.Close()
-	task, err := launcher.StartAuthlibSignIn(ctx, serverURL, AuthlibSignInOptions{IncludeIcon: true, RetryCredentials: true})
+	task, err := launcher.StartAuthlibSignIn(ctx, serverURL, AuthlibSignInOptions{
+		IncludeIcon: true, IncludeProfileAvatars: true, RetryCredentials: true,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,8 +155,29 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 	if !ok || len(request.Profiles) != 2 || request.Profiles[1] != profiles[1] || first == second {
 		t.Fatalf("unexpected profile request %+v", request)
 	}
+	if avatarHits.Load() != 0 || task.ProfileAvatar(ctx, second, -1) != "" {
+		t.Fatal("avatar lookup ran before a valid request")
+	}
+	avatar := task.ProfileAvatar(ctx, second, 0)
+	if avatar == "" || task.ProfileAvatar(ctx, second, 0) != avatar || avatarHits.Load() != 1 {
+		t.Fatal("avatar lookup did not load and cache the first profile")
+	}
+	go task.ProfileAvatar(ctx, second, 1)
+	select {
+	case <-avatarWaiting:
+	case <-ctx.Done():
+		t.Fatal("second avatar lookup did not start")
+	}
 	if err := task.SelectProfile(second, profiles[1].ID); err != nil {
 		t.Fatal(err)
+	}
+	select {
+	case <-avatarCancelled:
+	case <-ctx.Done():
+		t.Fatal("avatar lookup continued after profile confirmation")
+	}
+	if task.ProfileAvatar(ctx, second, 0) != "" {
+		t.Fatal("an old profile prompt could still request avatars")
 	}
 	if err := task.Wait(ctx); err != nil {
 		t.Fatal(err)

@@ -6,10 +6,11 @@ import { Service } from '@bindings/desktop'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldContent, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { WizardActions } from '@/components/wizard'
 import { AuthlibCredentials } from './account-forms'
+import { AuthlibProfileAvatar } from './authlib-profile-avatar'
 import { SignInBusy } from './sign-in-busy'
 import { SignInFailure } from './sign-in-failure'
 import { AuthlibTrace } from './sign-in-trace'
@@ -49,6 +50,8 @@ export function AuthlibProgress(props: AuthlibProgressProps): ReactElement {
       <AuthlibProfiles
         key={`${id}:${requestId}`}
         profiles={profiles}
+        attemptId={id}
+        requestId={requestId}
         busy={busy || readFailed}
         onSubmit={(index) => {
           run(async () => await Service.SelectSignInProfile(id, requestId, index))
@@ -68,8 +71,10 @@ function credentialsServer(status: SignInStatus, step: AuthlibStep | null) {
   return status.server
 }
 
-function AuthlibProfiles({ profiles, busy, onSubmit }: {
+function AuthlibProfiles({ profiles, attemptId, requestId, busy, onSubmit }: {
   profiles: string[]
+  attemptId: number
+  requestId: number
   busy: boolean
   onSubmit: (index: number) => void
 }): ReactElement {
@@ -97,9 +102,12 @@ function AuthlibProfiles({ profiles, busy, onSubmit }: {
         {profiles.map((profile, index) => (
           // eslint-disable-next-line react/no-array-index-key -- Profile indices are stable for this engine request.
           <FieldLabel key={index} htmlFor={`${id}-${index}`}>
-            <Field orientation="horizontal">
-              <RadioGroupItem id={`${id}-${index}`} value={String(index)} />
-              <span>{profile}</span>
+            <Field orientation="horizontal" className="has-[>[data-slot=field-content]]:items-center">
+              <AuthlibProfileAvatar attemptId={attemptId} requestId={requestId} index={index} />
+              <FieldContent>
+                <FieldTitle>{profile}</FieldTitle>
+              </FieldContent>
+              <RadioGroupItem id={`${id}-${index}`} value={String(index)} className="mt-0!" />
             </Field>
           </FieldLabel>
         ))}

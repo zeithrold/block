@@ -138,7 +138,10 @@ type (
 		Rejected                          bool
 	}
 	AuthlibProfile        = authlib.Profile
-	AuthlibProfileRequest struct{ Profiles []AuthlibProfile }
+	AuthlibProfileRequest struct {
+		Profiles []AuthlibProfile
+		avatars  *authlibAvatars
+	}
 )
 
 type authlibCredentials struct{ username, password string }
@@ -169,8 +172,9 @@ func AuthlibSignInStep(stage string) int {
 }
 
 type AuthlibSignInOptions struct {
-	IncludeIcon      bool
-	RetryCredentials bool
+	IncludeIcon           bool
+	IncludeProfileAvatars bool
+	RetryCredentials      bool
 }
 
 func (t AuthlibSignInTask) CredentialsRequest(id InputRequestID) (AuthlibCredentialsRequest, bool) {
@@ -227,7 +231,7 @@ func authlibSignIn(run taskRun, address string, options AuthlibSignInOptions) (A
 	profiles := pending.Profiles()
 	profileID := profiles[0].ID
 	if len(profiles) > 1 {
-		reply, err := run.awaitInput(AuthlibProfileRequest{Profiles: profiles})
+		reply, err := awaitAuthlibProfile(run, server, profiles, options.IncludeProfileAvatars)
 		if err != nil {
 			return Account{}, err
 		}
@@ -246,6 +250,18 @@ func authlibSignIn(run taskRun, address string, options AuthlibSignInOptions) (A
 		return Account{}, signInError(err, "account-storage", "Check the system credential store and your account directory, then try again")
 	}
 	return account, nil
+}
+
+func awaitAuthlibProfile(run taskRun, server authlib.Client, profiles []AuthlibProfile, includeAvatars bool) (any, error) {
+	request := AuthlibProfileRequest{Profiles: profiles}
+	if includeAvatars {
+		ctx, cancel := context.WithCancel(run.ctx)
+		defer cancel()
+		request.avatars = &authlibAvatars{
+			ctx: ctx, server: server, slots: make(chan struct{}, 3), loads: make(map[string]*avatarLoad),
+		}
+	}
+	return run.awaitInput(request)
 }
 
 func authenticateAuthlib(run taskRun, server authlib.Client, options AuthlibSignInOptions) (authlib.PendingLogin, error) {
