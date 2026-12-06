@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -118,9 +119,14 @@ func TestMinecraftOwnershipAndProfile(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(response))}, nil
 	})
 	token := &oauth2.Token{AccessToken: "synthetic-access", RefreshToken: "synthetic-refresh"}
-	account, err := client.MinecraftAccount(context.Background(), token)
+	var steps []string
+	report := func(step string) { steps = append(steps, step) }
+	account, err := client.MinecraftAccount(context.Background(), token, report)
 	if err != nil || account.Name != "Alex" || account.ClientID != testClientID {
 		t.Fatalf("profile resolution failed: %+v, %v", account, err)
+	}
+	if want := []string{AuthorizingXbox, CheckingJavaAccess, FetchingProfile}; !slices.Equal(steps, want) {
+		t.Fatalf("sign-in stages = %v, want %v", steps, want)
 	}
 	for _, tc := range []struct {
 		response, want string
@@ -130,9 +136,13 @@ func TestMinecraftOwnershipAndProfile(t *testing.T) {
 		{`{}`, "response from Minecraft did not include items"},
 	} {
 		ownership = tc.response
-		_, err := client.MinecraftAccount(t.Context(), token)
+		steps = nil
+		_, err := client.MinecraftAccount(t.Context(), token, report)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("response %s: got %v, want %q", tc.response, err, tc.want)
+		}
+		if want := []string{AuthorizingXbox, CheckingJavaAccess}; !slices.Equal(steps, want) {
+			t.Errorf("response %s: stages = %v, want %v", tc.response, steps, want)
 		}
 	}
 }

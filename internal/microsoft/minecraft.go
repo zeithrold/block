@@ -17,6 +17,9 @@ import (
 const (
 	xboxAuthentication = "Xbox authentication"
 	xboxAuthorization  = "Xbox authorization"
+	AuthorizingXbox    = "Authorizing with Xbox"
+	CheckingJavaAccess = "Checking Java Edition access"
+	FetchingProfile    = "Fetching Minecraft profile"
 )
 
 type xboxToken struct {
@@ -36,12 +39,12 @@ func (token xboxToken) hash() (string, error) {
 	return token.DisplayClaims.XUI[0].UserHash, nil
 }
 
-func (c Client) MinecraftAccount(ctx context.Context, token *oauth2.Token) (accounts.Account, error) {
+func (c Client) MinecraftAccount(ctx context.Context, token *oauth2.Token, report func(string)) (accounts.Account, error) {
 	if token.RefreshToken == "" || token.AccessToken == "" {
 		return accounts.Account{}, errors.New("required OAuth tokens were missing from the Microsoft response")
 	}
 
-	session, err := c.GameSession(ctx, token.AccessToken)
+	session, err := c.gameSession(ctx, token.AccessToken, report)
 	return session.Account, err
 }
 
@@ -52,6 +55,11 @@ type GameSession struct {
 }
 
 func (c Client) GameSession(ctx context.Context, accessToken string) (GameSession, error) {
+	return c.gameSession(ctx, accessToken, func(string) {})
+}
+
+func (c Client) gameSession(ctx context.Context, accessToken string, report func(string)) (GameSession, error) {
+	report(AuthorizingXbox)
 	var user xboxToken
 	err := c.request(ctx, xboxAuthentication, "https://user.auth.xboxlive.com/user/authenticate", "", map[string]any{
 		"Properties":   map[string]string{"AuthMethod": "RPS", "SiteName": "user.auth.xboxlive.com", "RpsTicket": "d=" + accessToken},
@@ -92,6 +100,7 @@ func (c Client) GameSession(ctx context.Context, accessToken string) (GameSessio
 		return GameSession{}, errors.New("incomplete session returned by Minecraft")
 	}
 
+	report(CheckingJavaAccess)
 	var entitlements struct {
 		Items []struct{ Name string }
 	}
@@ -106,6 +115,7 @@ func (c Client) GameSession(ctx context.Context, accessToken string) (GameSessio
 		return GameSession{}, failSignIn("minecraft-access", "We couldn't verify Minecraft: Java Edition access for this account", "Sign in with the Microsoft account that has access to Java Edition")
 	}
 
+	report(FetchingProfile)
 	var profile struct {
 		ID, Name string
 	}

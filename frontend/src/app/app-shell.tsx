@@ -1,6 +1,7 @@
 import type { PropsWithChildren, ReactElement } from 'react'
 import type { AppBarLeadingGroup } from './app-bar-leading-context'
 import { useCallback, useState } from 'react'
+import { Toaster } from '@/components/ui/toast'
 import { AppBar } from './app-bar'
 import { AppBarLeadingContext } from './app-bar-leading-context'
 
@@ -26,6 +27,7 @@ export function AppShell({ children }: PropsWithChildren): ReactElement {
       <main className="flex-1 overflow-auto">
         <AppBarLeadingContext value={update}>{children}</AppBarLeadingContext>
       </main>
+      <Toaster />
     </div>
   )
 }

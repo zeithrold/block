@@ -1,7 +1,7 @@
 import type { SignInRequest, SignInStatus } from '@bindings/desktop'
 import type { AuthlibStep, AuthorizationPrompt } from './use-sign-in-status'
 import { Service } from '@bindings/desktop'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useSignInStatus } from './use-sign-in-status'
 
 type Attempt = {
@@ -15,11 +15,13 @@ type Attempt = {
   busy: boolean
   actionFailed: boolean
   start: (provider: string, options: Partial<SignInRequest>, initialStep?: AuthlibStep | null) => void
+  switchMicrosoftMethod: (deviceCode: boolean) => void
   reset: () => void
   run: (operation: () => Promise<unknown>) => void
 }
 
 const pendingSignIn: SignInStatus = {
+  microsoftStep: 0,
   state: 'running',
   problem: '',
   account: '',
@@ -34,28 +36,13 @@ const pendingSignIn: SignInStatus = {
 export function useAccountAttempt(): Attempt {
   const [id, setId] = useState<number | null>(null)
   const [lastStart, setLastStart] = useState<{ request: SignInRequest, initialStep: AuthlibStep | null } | null>(null)
-  const [action, setAction] = useState<'idle' | 'pending' | 'failed'>('idle')
-  const workingRef = useRef(false)
   const lifetimeRef = useAttemptLifetime()
   const currentStep = lastStart?.initialStep ?? null
   const { view, refresh } = useSignInStatus(id, currentStep)
   const current = view ?? { status: null, authorization: null, authlibStep: currentStep, failed: false }
-
-  const run = (operation: () => Promise<unknown>) => {
-    if (workingRef.current) {
-      return
-    }
-    workingRef.current = true
-    setAction('pending')
-    const complete = (result: 'idle' | 'failed') => {
-      workingRef.current = false
-      if (lifetimeRef.current.open) {
-        setAction(result)
-        refresh()
-      }
-    }
-    void operation().then(() => complete('idle'), () => complete('failed'))
-  }
+  const status = current.status ?? pendingSignIn
+  const { action, setAction, run } = useAttemptAction(lifetimeRef, refresh)
+  const busy = action === 'pending'
 
   const reset = () => {
     setId(null)
@@ -79,12 +66,14 @@ export function useAccountAttempt(): Attempt {
     })
   }
 
+  const { restarting, switchMethod } = useMicrosoftMethodSwitch(id, status.state, busy, { run, start })
+
   return {
     id,
     request: lastStart?.request ?? null,
-    busy: action === 'pending',
+    busy: busy || restarting,
     actionFailed: action === 'failed',
-    status: current.status ?? pendingSignIn,
+    status,
     authorization: current.authorization,
     authlibStep: current.authlibStep,
     readFailed: current.failed,
@@ -92,6 +81,64 @@ export function useAccountAttempt(): Attempt {
     run,
     reset,
     start,
+    switchMicrosoftMethod: switchMethod,
+  }
+}
+
+function useAttemptAction(lifetime: ReturnType<typeof useAttemptLifetime>, refresh: () => void) {
+  const [action, setAction] = useState<'idle' | 'pending' | 'failed'>('idle')
+  const workingRef = useRef(false)
+  const run = (operation: () => Promise<unknown>) => {
+    if (workingRef.current) {
+      return
+    }
+    workingRef.current = true
+    setAction('pending')
+    const complete = (result: 'idle' | 'failed') => {
+      workingRef.current = false
+      if (lifetime.current.open) {
+        setAction(result)
+        refresh()
+      }
+    }
+    void operation().then(() => complete('idle'), () => complete('failed'))
+  }
+  return { action, setAction, run }
+}
+
+function useMicrosoftMethodSwitch(
+  id: number | null,
+  state: string,
+  busy: boolean,
+  { run, start }: Pick<Attempt, 'run' | 'start'>,
+) {
+  const [next, setNext] = useState<{ from: number, deviceCode: boolean } | null>(null)
+  const restarting = next !== null && next.from === id && state === 'cancelled'
+  const restart = useEffectEvent((deviceCode: boolean) => {
+    start('microsoft', { deviceCode })
+  })
+
+  useEffect(() => {
+    if (restarting && !busy) {
+      restart(next.deviceCode)
+    }
+  }, [
+    restarting,
+    busy,
+    next,
+  ])
+
+  return {
+    restarting,
+    switchMethod: (deviceCode: boolean) => {
+      if (id !== null) {
+        run(async () => {
+          if (await Service.CancelSignIn(id)) {
+            setNext({ from: id, deviceCode })
+          }
+        })
+      }
+    },
   }
 }
 

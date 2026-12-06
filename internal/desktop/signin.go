@@ -15,6 +15,7 @@ type SignInRequest struct {
 }
 
 type SignInStatus struct {
+	MicrosoftStep int                  `json:"microsoftStep"`
 	State         string               `json:"state"`
 	Verifying     bool                 `json:"verifying"`
 	Problem       string               `json:"problem"`
@@ -85,6 +86,9 @@ func (s *Service) SignIn(id uint64) (*SignInStatus, error) {
 	status := &SignInStatus{
 		State: string(snapshot.State), CanCancel: !snapshot.State.Done() && snapshot.State != engine.TaskCancelling && snapshot.State != engine.TaskCommitting,
 		RequestID: uint64(snapshot.InputID), Verifying: snapshot.Stage != "",
+	}
+	if signIn.microsoft != nil {
+		status.MicrosoftStep = engine.MicrosoftSignInStep(snapshot.Stage)
 	}
 	if snapshot.State.Done() {
 		if account, ok := signIn.task.Result(); ok {

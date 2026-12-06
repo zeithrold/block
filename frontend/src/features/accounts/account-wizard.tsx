@@ -6,17 +6,20 @@ import type { TFunction } from 'i18next'
 import type { ReactElement } from 'react'
 import type { AuthlibStep, AuthorizationPrompt } from './use-sign-in-status'
 import { Service } from '@bindings/desktop'
-import { AppWindow, Check, Server, UserPlus, UserRound } from 'lucide-react'
+import { AppWindow, Server, UserPlus, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActionMenuList } from '@/components/action-menu-list'
 import { Button } from '@/components/ui/button'
 import { WizardMotion } from '@/components/wizard-motion'
 import { WizardStep } from '@/components/wizard-step'
-import { en } from '@/i18n/en'
 import { AccountField, AuthlibCredentials } from './account-forms'
 import { MicrosoftPrompt } from './microsoft-prompt'
+import { MicrosoftStart } from './microsoft-start'
+import { MicrosoftTrace } from './microsoft-trace'
 import { SignInBusy } from './sign-in-busy'
+import { SignInFailure } from './sign-in-failure'
+import { SignInSuccess } from './sign-in-success'
 import { useAccountAttempt } from './use-account-attempt'
 
 const providers = [
@@ -28,22 +31,6 @@ type Provider = (typeof providers)[number]['id']
 type AccountAttempt = ReturnType<typeof useAccountAttempt>
 
 const scenes = { choose: 0, signIn: 1, credentials: 2, profiles: 3, complete: 4 } as const
-
-function isFailureKind(value: string): value is keyof typeof en.failures {
-  return Object.hasOwn(en.failures, value)
-}
-
-function SignInFailure({ problem }: { problem: string }): ReactElement {
-  const { t } = useTranslation()
-  const kind = isFailureKind(problem) ? problem : 'unknown'
-  return (
-    <div role="alert" className="space-y-1.5 text-sm">
-      <p className="font-medium text-destructive">{t('account.failure')}</p>
-      <p>{t(`failures.${kind}.reason`)}</p>
-      <p className="text-muted-foreground">{t(`failures.${kind}.next`)}</p>
-    </div>
-  )
-}
 
 export function AccountWizard({ onExit }: { onExit: () => void }): ReactElement {
   const [provider, setProvider] = useState<Provider | null>(null)
@@ -113,18 +100,40 @@ function ProviderWizard({ provider, attempt, onBack, onFinish }: {
   }
 
   const activeId = roundIsOver(status.state) ? null : id
-  const title = authlibStep === null ? t(`account.${provider}.title`) : authlibHeading(t, authlibStep)
-  const description = authlibStep?.kind === 'credentials' ? authlibStep.server?.url : undefined
+  const authorization = provider === 'microsoft' && activeId !== null ? attempt.authorization : null
+  const heading = providerHeading(t, provider, authlibStep, authorization)
+  const back = activeId === null
+    ? onBack
+    : () => {
+        attempt.run(async () => await Service.CancelSignIn(activeId))
+      }
   return (
     <WizardStep
-      title={title}
-      description={description}
-      onBack={activeId === null && !busy ? onBack : undefined}
+      {...heading}
+      onBack={activeId === null || status.canCancel ? back : undefined}
+      backDisabled={busy}
       focusTitle
     >
       <ProviderBody provider={provider} attempt={attempt} activeId={activeId} />
     </WizardStep>
   )
+}
+
+function providerHeading(
+  t: TFunction,
+  provider: Provider,
+  authlibStep: AuthlibStep | null,
+  authorization: AuthorizationPrompt | null,
+) {
+  if (authorization !== null) {
+    return authorization.userCode === ''
+      ? { title: t('account.microsoft.browserTitle'), description: t('account.microsoft.browserInstructions') }
+      : { title: t('account.microsoft.deviceTitle'), description: t('account.microsoft.deviceInstructions') }
+  }
+  return {
+    title: authlibStep === null ? t(`account.${provider}.title`) : authlibHeading(t, authlibStep),
+    description: authlibStep?.kind === 'credentials' ? authlibStep.server?.url : undefined,
+  }
 }
 
 function ProviderBody({ provider, attempt, activeId }: {
@@ -136,6 +145,18 @@ function ProviderBody({ provider, attempt, activeId }: {
   if (activeId !== null) {
     return <SignInProgress {...attempt} id={activeId} provider={provider} />
   }
+  const problem = actionFailed ? 'unknown' : status.problem
+  if (provider === 'microsoft') {
+    return (
+      <MicrosoftStart
+        busy={busy}
+        problem={problem}
+        step={status.microsoftStep}
+        request={request}
+        start={(deviceCode) => { start(provider, { deviceCode }) }}
+      />
+    )
+  }
   if (authlibStep !== null) {
     return <AuthlibRetry attempt={attempt} step={authlibStep} />
   }
@@ -143,7 +164,7 @@ function ProviderBody({ provider, attempt, activeId }: {
     <SignInStart
       provider={provider}
       busy={busy}
-      problem={actionFailed ? 'unknown' : status.problem}
+      problem={problem}
       request={request}
       start={(options) => { start(provider, options) }}
     />
@@ -184,47 +205,13 @@ function AuthlibRetry({ attempt, step }: { attempt: AccountAttempt, step: Authli
   )
 }
 
-function SignInSuccess({ provider, account, onFinish }: {
-  provider: Provider
-  account: string
-  onFinish: () => void
-}): ReactElement {
-  const { t } = useTranslation()
-  return (
-    <WizardStep
-      title={t('account.success')}
-      description={t('account.successAccount', { name: account, provider: t(`account.provider.${provider}`) })}
-      icon={<Check />}
-      focusTitle
-    >
-      <Button type="button" onClick={onFinish}>{t('account.finish')}</Button>
-    </WizardStep>
-  )
-}
-
 function SignInStart({ provider, busy, problem, request, start }: {
-  provider: Provider
+  provider: 'authlib' | 'offline'
   busy: boolean
   problem: string
   request: SignInRequest | null
   start: (options: Partial<SignInRequest>) => void
 }): ReactElement {
-  const { t } = useTranslation()
-  if (provider === 'microsoft') {
-    return (
-      <>
-        {problem === '' ? null : <SignInFailure problem={problem} />}
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" disabled={busy} onClick={() => { start({}) }}>
-            {t('account.microsoft.browser')}
-          </Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => { start({ deviceCode: true }) }}>
-            {t('account.microsoft.device')}
-          </Button>
-        </div>
-      </>
-    )
-  }
   const value = (provider === 'offline' ? request?.name : request?.server) ?? ''
   return (
     <>
@@ -247,41 +234,32 @@ type SignInProgressProps = {
   busy: boolean
   actionFailed: boolean
   readFailed: boolean
+  switchMicrosoftMethod: (deviceCode: boolean) => void
   run: (operation: () => Promise<unknown>) => void
   refresh: () => void
 }
 
 function SignInProgress(props: SignInProgressProps): ReactElement {
   const { t } = useTranslation()
-  const { id, status, busy, actionFailed, readFailed, run, refresh } = props
+  const { actionFailed, readFailed, refresh } = props
 
   return (
     <>
       <SignInStep {...props} />
-      {actionFailed || readFailed ? <SignInFailure problem="unknown" /> : null}
+      {actionFailed || readFailed ? <SignInFailure problem="unknown" card={props.provider === 'microsoft'} /> : null}
       {readFailed
         ? <Button type="button" variant="outline" onClick={refresh}>{t('common.retry')}</Button>
         : null}
-      {!status.canCancel
-        ? null
-        : (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                run(async () => await Service.CancelSignIn(id))
-              }}
-            >
-              {t('common.cancel')}
-            </Button>
-          )}
     </>
   )
 }
 
-function SignInStep({ id, provider, status, authorization, busy, run }: SignInProgressProps): ReactElement {
+function SignInStep(props: SignInProgressProps): ReactElement {
+  const { id, provider, status, authorization, busy, run, switchMicrosoftMethod } = props
   const { server, profiles, state, requestId, verifying } = status
+  if (status.microsoftStep > 0 && state !== 'cancelling') {
+    return <MicrosoftTrace step={status.microsoftStep} state="running" />
+  }
   if (server !== null) {
     return (
       <AuthlibCredentials
@@ -304,7 +282,15 @@ function SignInStep({ id, provider, status, authorization, busy, run }: SignInPr
     return <ActionMenuList rows={rows} />
   }
   if (authorization !== null && !verifying && (state === 'running' || state === 'waiting-for-input')) {
-    return <MicrosoftPrompt key={id} id={id} prompt={authorization} />
+    return (
+      <MicrosoftPrompt
+        key={`${id}:${authorization.requestId}`}
+        id={id}
+        prompt={authorization}
+        busy={busy}
+        switchMethod={switchMicrosoftMethod}
+      />
+    )
   }
   return <SignInBusy provider={provider} state={state} verifying={verifying} />
 }

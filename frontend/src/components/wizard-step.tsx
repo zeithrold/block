@@ -9,11 +9,12 @@ type WizardStepProps = PropsWithChildren<{
   description?: string
   icon?: ReactNode
   onBack?: () => void
+  backDisabled?: boolean
   focusTitle?: boolean
 }>
 
 export function WizardStep(props: WizardStepProps): ReactElement {
-  const { children, title, description, icon, onBack, focusTitle = false } = props
+  const { children, title, description, icon, onBack, backDisabled, focusTitle = false } = props
   const { t } = useTranslation()
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -28,7 +29,12 @@ export function WizardStep(props: WizardStepProps): ReactElement {
         ? null
         : (
             <AppBarLeading.Container>
-              <AppBarLeading.Button icon={ArrowLeft} label={t('common.back')} onClick={onBack} />
+              <AppBarLeading.Button
+                icon={ArrowLeft}
+                label={t('common.back')}
+                onClick={onBack}
+                disabled={backDisabled}
+              />
             </AppBarLeading.Container>
           )}
       {icon === undefined

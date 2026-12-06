@@ -32,6 +32,24 @@ func signInError(err error, kind, nextStep string) *SignInError {
 
 type MicrosoftSignInTask struct{ SignInTask }
 
+const savingMicrosoftAccount = "Saving Microsoft account"
+
+// MicrosoftSignInStep is the current verification action, or zero while awaiting authorization.
+func MicrosoftSignInStep(stage string) int {
+	switch stage {
+	case microsoft.AuthorizingXbox:
+		return 1
+	case microsoft.CheckingJavaAccess:
+		return 2
+	case microsoft.FetchingProfile:
+		return 3
+	case savingMicrosoftAccount:
+		return 4
+	default:
+		return 0
+	}
+}
+
 func (t MicrosoftSignInTask) Authorization(id InputRequestID) (MicrosoftAuthorization, bool) {
 	request, ok := t.inputPayload(id).(MicrosoftAuthorization)
 	return request, ok
@@ -70,11 +88,11 @@ func microsoftSignIn(run taskRun, deviceCode bool) (Account, error) {
 	if err != nil {
 		return Account{}, microsoftSignInError(err, "microsoft-service", "Start sign-in again and complete authorization in the browser")
 	}
-	run.report("Checking Minecraft account")
-	account, err := client.MinecraftAccount(run.ctx, token)
+	account, err := client.MinecraftAccount(run.ctx, token, run.report)
 	if err != nil {
 		return Account{}, microsoftSignInError(err, "microsoft-service", "Start sign-in again. If it still fails, report the reason shown above")
 	}
+	run.report(savingMicrosoftAccount)
 	if err := store.AddWithCommit(run.ctx, account, token.RefreshToken, run.commit); err != nil {
 		return Account{}, microsoftSignInError(err, "account-storage", "Check the system credential store and your account directory, then try again")
 	}
