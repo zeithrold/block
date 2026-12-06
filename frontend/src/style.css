@@ -1,0 +1,4 @@
+.window-drag {
+  height: 32px;
+  --wails-draggable: drag;
+}

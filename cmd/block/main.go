@@ -74,7 +74,13 @@ func runDesktop(workspace string, logger, wailsLogger *slog.Logger) error {
 		OnShutdown: stop,
 	})
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Block", URL: "/", Width: 1120, Height: 760, MinWidth: 560, MinHeight: 520,
+		Title:     "Block",
+		URL:       "/",
+		Width:     1120,
+		Height:    760,
+		MinWidth:  560,
+		MinHeight: 520,
+		Frameless: true,
 	})
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		if !canQuit() {
