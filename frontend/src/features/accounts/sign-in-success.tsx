@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item'
-import { WizardActions } from '@/components/wizard-actions'
+import { WizardActions } from '@/components/wizard'
 import { WizardStep } from '@/components/wizard-step'
 
 export function SignInSuccess({ provider, account, avatar, onFinish }: {

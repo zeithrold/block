@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
-import { WizardActions } from '@/components/wizard-actions'
+import { WizardActions } from '@/components/wizard'
 import { SignInStatusLine } from './sign-in-busy'
 
 function PromptError({ children }: PropsWithChildren): ReactElement {

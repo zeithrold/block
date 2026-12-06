@@ -11,8 +11,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActionMenuList } from '@/components/action-menu-list'
 import { Button } from '@/components/ui/button'
-import { WizardActions, WizardLayout } from '@/components/wizard-actions'
-import { WizardMotion } from '@/components/wizard-motion'
+import { Wizard, WizardActions } from '@/components/wizard'
 import { WizardStep } from '@/components/wizard-step'
 import { AccountField, AuthlibCredentials } from './account-forms'
 import { MicrosoftPrompt } from './microsoft-prompt'
@@ -39,34 +38,32 @@ export function AccountWizard({ onExit }: { onExit: () => void }): ReactElement 
   const cancelled = provider === 'microsoft' && attempt.status.state === 'cancelled' && !attempt.busy
   const selected = cancelled ? null : provider
   return (
-    <WizardLayout>
-      <WizardMotion axis="horizontal" scene={accountScene(selected, attempt)}>
-        {selected === null
-          ? (
-              <ProviderPicker
-                onExit={onExit}
-                onSelect={(choice) => {
-                  attempt.reset()
-                  setProvider(choice)
-                  if (choice === 'microsoft') {
-                    attempt.start(choice, {})
-                  }
-                }}
-              />
-            )
-          : (
-              <ProviderWizard
-                provider={selected}
-                attempt={attempt}
-                onBack={() => {
-                  attempt.reset()
-                  setProvider(null)
-                }}
-                onFinish={onExit}
-              />
-            )}
-      </WizardMotion>
-    </WizardLayout>
+    <Wizard scene={accountScene(selected, attempt)}>
+      {selected === null
+        ? (
+            <ProviderPicker
+              onExit={onExit}
+              onSelect={(choice) => {
+                attempt.reset()
+                setProvider(choice)
+                if (choice === 'microsoft') {
+                  attempt.start(choice, {})
+                }
+              }}
+            />
+          )
+        : (
+            <ProviderWizard
+              provider={selected}
+              attempt={attempt}
+              onBack={() => {
+                attempt.reset()
+                setProvider(null)
+              }}
+              onFinish={onExit}
+            />
+          )}
+    </Wizard>
   )
 }
 

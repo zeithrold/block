@@ -4,7 +4,7 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { WizardActions } from '@/components/wizard-actions'
+import { WizardActions } from '@/components/wizard'
 
 export function AccountField({ provider, value, onSubmit, busy }: {
   provider: 'offline' | 'authlib'
