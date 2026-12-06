@@ -1,3 +1,18 @@
+// Command build packages one Block desktop target from the repository root.
+//
+//  1. Prepare the native toolchain and build frontend/dist. CI generates the
+//     Wails bindings and runs pnpm before calling this command. Locally, run
+//     just desktop-frontend to prepare the same assets.
+//  2. Compile cmd/block with the production tag to embed the frontend. Release
+//     jobs can also inject the Microsoft client ID and CurseForge key at link time.
+//  3. Package the executable for the target OS. macOS merges both slices into a
+//     signed Universal app in a ZIP. Windows links the icon and manifest into
+//     Block.exe and zips it. Linux packs the executable and icon in a tar.gz.
+//  4. Move the finished archive from staging to the output directory. CI then
+//     uploads that archive as a build artifact.
+//
+// The run subcommand uses the same native compiler settings and launches the
+// local executable. Wails uses run --dev to load the frontend from Vite.
 package main
 
 import (
@@ -20,7 +35,7 @@ const (
 	module      = "github.com/zeithrold/block"
 	desktopDir  = "cmd/block"
 	iconPath    = desktopDir + "/assets/appicon.png"
-	macOSMinVer = "12.0"
+	macOSMinVer = "13.0"
 )
 
 var (
@@ -47,8 +62,14 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
+	if len(args) == 1 && args[0] == "run" {
+		return runLocal(ctx, false)
+	}
+	if len(args) == 2 && args[0] == "run" && args[1] == "--dev" {
+		return runLocal(ctx, true)
+	}
 	if len(args) != 3 {
-		return errors.New("usage: go run ./cmd/build <os> <arch> <output-directory>")
+		return errors.New("usage: go run ./cmd/build run [--dev] or go run ./cmd/build <os> <arch> <output-directory>")
 	}
 	targetOS, arch := args[0], args[1]
 	extension := ".zip"
@@ -84,6 +105,7 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer func() { _ = root.Close() }()
+	// Stage on the output filesystem so the last rename exposes a complete archive.
 	stage, err := os.MkdirTemp(output, ".block-build-")
 	if err != nil {
 		return err
@@ -127,20 +149,29 @@ func linkFlags() (string, error) {
 }
 
 func (b desktopBuild) compile(arch, output string, options ...string) error {
-	env := []string{"GOOS=" + b.targetOS, "GOARCH=" + arch, "CGO_ENABLED=1"}
 	ldflags := b.ldflags
+	if b.targetOS == "windows" {
+		ldflags += " -H=windowsgui"
+	}
+	args := []string{"-trimpath", "-buildvcs=false", "-tags", "production", "-ldflags", ldflags}
+	return b.buildExecutable(arch, output, append(args, options...)...)
+}
+
+func (b desktopBuild) buildExecutable(arch, output string, options ...string) error {
+	env := []string{"GOOS=" + b.targetOS, "GOARCH=" + arch, "CGO_ENABLED=1"}
 	switch b.targetOS {
 	case "darwin":
+		// Match the deployment target in Info.plist during both CGO compilation and linking.
 		env = append(env,
 			"MACOSX_DEPLOYMENT_TARGET="+macOSMinVer,
 			"CGO_CFLAGS=-mmacosx-version-min="+macOSMinVer,
 			"CGO_LDFLAGS=-mmacosx-version-min="+macOSMinVer,
 		)
 	case "windows":
+		// The Windows backend uses the system WebView2 runtime through Go bindings.
 		env = append(env, "CGO_ENABLED=0")
-		ldflags += " -H=windowsgui"
 	}
-	args := []string{"build", "-trimpath", "-buildvcs=false", "-tags", "desktop,production", "-ldflags", ldflags, "-o", output}
+	args := []string{"build", "-o", output}
 	args = append(args, options...)
 	if err := execute(b.ctx, env, "go", append(args, "./"+desktopDir)...); err != nil {
 		return err
@@ -182,6 +213,7 @@ func (b desktopBuild) macOS(archive string) error {
 		return err
 	}
 	binary := filepath.Join(binDir, "Block")
+	// Sign the assembled bundle so the signature covers the Universal binary and resources.
 	for _, command := range [][]string{
 		{"lipo", "-create", intel, apple, "-output", binary},
 		{"lipo", binary, "-verify_arch", "x86_64"},
@@ -215,7 +247,8 @@ func (b desktopBuild) windows(archive string) error {
 		"-manifest", desktopDir+"/assets/Block.exe.manifest", "-out", resource); err != nil {
 		return err
 	}
-	// Go opens .syso files directly. Overlay the import of the generated package instead.
+	// The linker opens .syso files by their real paths, so keep the generated
+	// object on disk and use the overlay to add its package import to cmd/block.
 	importFile := filepath.Join(b.stage, "icon-import.go")
 	source := fmt.Sprintf("package main\nimport _ %q\n", module+"/"+filepath.ToSlash(resources))
 	if err := os.WriteFile(importFile, []byte(source), 0o600); err != nil {
