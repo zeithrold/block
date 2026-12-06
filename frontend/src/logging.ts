@@ -1,6 +1,6 @@
 import type { LogRecord } from '@logtape/logtape'
+import { Service } from '@bindings/desktop'
 import { configureSync, getConsoleSink, getLogger } from '@logtape/logtape'
-import { Service } from '../bindings/github.com/zeithrold/block/internal/desktop'
 
 const category = ['block', 'frontend']
 const consoleSink = getConsoleSink()

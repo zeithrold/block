@@ -1,5 +1,6 @@
+import type { SetupStatus } from '@bindings/desktop'
 import type { PropsWithChildren, ReactElement } from 'react'
-import type { SetupStatus } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
+import { Service } from '@bindings/desktop'
 import { Boxes, Settings2, SkipForward, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +9,6 @@ import { Button } from '@/components/ui/button'
 import { WizardMotion } from '@/components/wizard-motion'
 import { WizardStep } from '@/components/wizard-step'
 import { AccountWizard } from '@/features/accounts/account-wizard'
-import { Service } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
 
 export function SetupEntry({ initialSetup, onSkip }: {
   initialSetup: SetupStatus | null

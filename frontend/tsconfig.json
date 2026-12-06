@@ -10,7 +10,8 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@bindings/desktop": ["./bindings/github.com/zeithrold/block/internal/desktop/index.ts"]
     },
     "types": [
       "node",

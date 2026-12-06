@@ -2,10 +2,10 @@ import type {
   SignInAuthorization,
   SignInServer,
   SignInStatus,
-} from '../../../bindings/github.com/zeithrold/block/internal/desktop'
+} from '@bindings/desktop'
+import { Service } from '@bindings/desktop'
 import { Events } from '@wailsio/runtime'
 import { useEffect, useState } from 'react'
-import { Service } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
 
 export type AuthorizationPrompt = SignInAuthorization & { requestId: number }
 

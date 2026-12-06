@@ -1,12 +1,12 @@
 import type { ReactElement } from 'react'
 import type { AuthorizationPrompt } from './use-sign-in-status'
+import { Service } from '@bindings/desktop'
 import { Browser, Clipboard } from '@wailsio/runtime'
 import { Copy, ExternalLink } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Service } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
 
 function CopyField({ label, value }: { label: string, value: string }): ReactElement {
   const { t } = useTranslation()

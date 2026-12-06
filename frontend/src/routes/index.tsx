@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
+import { Service } from '@bindings/desktop'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { Service } from '../../bindings/github.com/zeithrold/block/internal/desktop'
 
 export const Route = createFileRoute('/')({
   beforeLoad: async () => {

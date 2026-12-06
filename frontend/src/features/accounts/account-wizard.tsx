@@ -1,10 +1,11 @@
-import type { TFunction } from 'i18next'
-import type { ReactElement } from 'react'
 import type {
   SignInRequest,
   SignInStatus,
-} from '../../../bindings/github.com/zeithrold/block/internal/desktop'
+} from '@bindings/desktop'
+import type { TFunction } from 'i18next'
+import type { ReactElement } from 'react'
 import type { AuthlibStep, AuthorizationPrompt } from './use-sign-in-status'
+import { Service } from '@bindings/desktop'
 import { AppWindow, Check, Server, UserPlus, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import { WizardMotion } from '@/components/wizard-motion'
 import { WizardStep } from '@/components/wizard-step'
 import { en } from '@/i18n/en'
-import { Service } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
 import { AccountField, AuthlibCredentials } from './account-forms'
 import { MicrosoftPrompt } from './microsoft-prompt'
 import { SignInBusy } from './sign-in-busy'

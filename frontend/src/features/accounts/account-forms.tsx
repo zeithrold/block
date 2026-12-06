@@ -1,5 +1,5 @@
+import type { SignInServer } from '@bindings/desktop'
 import type { ReactElement } from 'react'
-import type { SignInServer } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'

@@ -1,7 +1,7 @@
-import type { SignInRequest, SignInStatus } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
+import type { SignInRequest, SignInStatus } from '@bindings/desktop'
 import type { AuthlibStep, AuthorizationPrompt } from './use-sign-in-status'
+import { Service } from '@bindings/desktop'
 import { useEffect, useRef, useState } from 'react'
-import { Service } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
 import { useSignInStatus } from './use-sign-in-status'
 
 type Attempt = {
