@@ -49,19 +49,19 @@ func TestAuthenticationRequestErrors(t *testing.T) {
 
 func TestAuthenticationServiceErrors(t *testing.T) {
 	for _, tc := range []struct {
-		name, stage, want string
-		status            int
-		code              uint32
+		name, stage, want, kind string
+		status                  int
+		code                    uint32
 	}{
-		{"parental restriction", xboxAuthorization, "Xbox family settings restrict sign-in for this account", 401, 0x8015DC05},
-		{"child not in family", xboxAuthorization, "must join an Xbox family group", 401, 0x8015DC0E},
-		{"Xbox enforcement", xboxAuthorization, "this Xbox account is suspended", 401, 0x8015DC03},
-		{"Xbox outage code", xboxAuthorization, "Xbox sign-in is temporarily unavailable", 401, 0x8015DC31},
-		{"unknown Xbox code", xboxAuthorization, "was denied (HTTP 401, XErr 0x8000FFFF)", 401, 0x8000FFFF},
-		{"no Xbox code", xboxAuthorization, "service returned HTTP 401", 401, 0},
-		{"Minecraft forbidden", "Minecraft authentication", "service returned HTTP 403", 403, 0x8015DC03},
-		{"Minecraft unavailable", "Minecraft ownership", "service unavailable (HTTP 503)", 503, 0},
-		{"rate limit", xboxAuthorization, "too many requests (HTTP 429)", 429, 0x8015DC03},
+		{"parental restriction", xboxAuthorization, "Xbox family settings restrict sign-in for this account", "xbox-family", 401, 0x8015DC05},
+		{"child not in family", xboxAuthorization, "must join an Xbox family group", "xbox-family-group", 401, 0x8015DC0E},
+		{"Xbox enforcement", xboxAuthorization, "this Xbox account is suspended", "xbox-suspended", 401, 0x8015DC03},
+		{"Xbox outage code", xboxAuthorization, "Xbox sign-in is temporarily unavailable", "unavailable", 401, 0x8015DC31},
+		{"unknown Xbox code", xboxAuthorization, "was denied (HTTP 401, XErr 0x8000FFFF)", "xbox-account", 401, 0x8000FFFF},
+		{"no Xbox code", xboxAuthorization, "service returned HTTP 401", "microsoft-service", 401, 0},
+		{"Minecraft forbidden", "Minecraft authentication", "service returned HTTP 403", "microsoft-service", 403, 0x8015DC03},
+		{"Minecraft unavailable", "Minecraft ownership", "service unavailable (HTTP 503)", "unavailable", 503, 0},
+		{"rate limit", xboxAuthorization, "too many requests (HTTP 429)", "rate-limited", 429, 0x8015DC03},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client, err := New(testClientID)
@@ -75,6 +75,10 @@ func TestAuthenticationServiceErrors(t *testing.T) {
 			err = client.request(t.Context(), tc.stage, "https://example.invalid", "", nil, new(xboxToken))
 			if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "synthetic-private-detail") {
 				t.Fatalf("got %v, want %q without internal details", err, tc.want)
+			}
+			var failure *SignInFailure
+			if !errors.As(err, &failure) || failure.Kind != tc.kind {
+				t.Fatalf("got failure %+v, want %q", failure, tc.kind)
 			}
 		})
 	}

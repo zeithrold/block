@@ -9,10 +9,7 @@ import (
 )
 
 func TestWorkspaceAndTaskResults(t *testing.T) {
-	userConfig := t.TempDir()
-	t.Setenv("HOME", userConfig)
-	t.Setenv("APPDATA", userConfig)
-	t.Setenv("XDG_CONFIG_HOME", userConfig)
+	isolateUserConfig(t)
 	workspace := t.TempDir()
 	versionDir := filepath.Join(workspace, ".minecraft", "versions", "fixture")
 	if err := os.MkdirAll(versionDir, 0o700); err != nil {

@@ -4,11 +4,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-.window-drag {
-  height: 32px;
-  --wails-draggable: drag;
-}
-
 @theme inline {
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);

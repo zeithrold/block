@@ -15,8 +15,10 @@ type Service struct {
 	logger    *slog.Logger
 	notify    func()
 
-	mu      sync.Mutex
-	tasks   []*trackedTask
+	mu     sync.Mutex
+	tasks  []*trackedTask
+	signIn *desktopSignIn
+
 	nextID  uint64
 	closed  bool
 	workers sync.WaitGroup

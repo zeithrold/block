@@ -14,14 +14,21 @@ import (
 
 type MicrosoftAuthorization = microsoft.Authorization
 
-type MicrosoftSignInError struct {
+type SignInError struct {
+	Kind     string
 	Cause    error
 	Reason   string
 	NextStep string
 }
 
-func (e *MicrosoftSignInError) Error() string { return e.Reason }
-func (e *MicrosoftSignInError) Unwrap() error { return e.Cause }
+func (e *SignInError) Error() string { return e.Reason }
+func (e *SignInError) Unwrap() error { return e.Cause }
+
+type MicrosoftSignInError = SignInError
+
+func signInError(err error, kind, nextStep string) *SignInError {
+	return &SignInError{Cause: err, Kind: kind, Reason: err.Error(), NextStep: nextStep}
+}
 
 type MicrosoftSignInTask struct{ SignInTask }
 
@@ -47,38 +54,38 @@ func (e *Engine) StartMicrosoftSignIn(ctx context.Context, deviceCode bool) (Mic
 func microsoftSignIn(run taskRun, deviceCode bool) (Account, error) {
 	client, err := microsoft.New(strings.TrimSpace(buildconfig.MicrosoftClientID))
 	if err != nil {
-		return Account{}, microsoftSignInError(err, "Use a Block build configured with a Microsoft Client ID")
+		return Account{}, microsoftSignInError(err, "microsoft-config", "Use a Block build configured with a Microsoft Client ID")
 	}
 	store, err := accounts.Open()
 	if err != nil {
-		return Account{}, microsoftSignInError(err, "Check that Block can access your user configuration directory")
+		return Account{}, microsoftSignInError(err, "account-storage", "Check that Block can access your user configuration directory")
 	}
 	if err := store.ProbeCredentials(); err != nil {
-		return Account{}, microsoftSignInError(err, "Unlock or start your system credential store, then try again")
+		return Account{}, microsoftSignInError(err, "credential-store", "Unlock or start your system credential store, then try again")
 	}
 	token, err := client.Acquire(run.ctx, deviceCode, func(ctx context.Context, prompt microsoft.Authorization) error {
 		_, err := run.awaitInputUntil(ctx, prompt)
 		return err
 	})
 	if err != nil {
-		return Account{}, microsoftSignInError(err, "Start sign-in again and complete authorization in the browser")
+		return Account{}, microsoftSignInError(err, "microsoft-service", "Start sign-in again and complete authorization in the browser")
 	}
 	run.report("Checking Minecraft account")
 	account, err := client.MinecraftAccount(run.ctx, token)
 	if err != nil {
-		return Account{}, microsoftSignInError(err, "Start sign-in again. If it still fails, report the reason shown above")
+		return Account{}, microsoftSignInError(err, "microsoft-service", "Start sign-in again. If it still fails, report the reason shown above")
 	}
 	if err := store.AddWithCommit(run.ctx, account, token.RefreshToken, run.commit); err != nil {
-		return Account{}, microsoftSignInError(err, "Check the system credential store and your account directory, then try again")
+		return Account{}, microsoftSignInError(err, "account-storage", "Check the system credential store and your account directory, then try again")
 	}
 	return account, nil
 }
 
-func microsoftSignInError(err error, fallback string) error {
-	report := &MicrosoftSignInError{Cause: err, Reason: err.Error(), NextStep: fallback}
+func microsoftSignInError(err error, kind, nextStep string) error {
+	report := signInError(err, kind, nextStep)
 	var failure *microsoft.SignInFailure
 	if errors.As(err, &failure) {
-		report.Reason, report.NextStep = failure.Reason, failure.NextStep
+		report.Kind, report.Reason, report.NextStep = failure.Kind, failure.Reason, failure.NextStep
 	}
 	return report
 }
@@ -129,14 +136,14 @@ func (e *Engine) StartAuthlibSignIn(ctx context.Context, address string) (Authli
 func authlibSignIn(run taskRun, address string) (Account, error) {
 	store, err := accounts.Open()
 	if err != nil {
-		return Account{}, err
+		return Account{}, signInError(err, "account-storage", "Check that Block can access your user configuration directory")
 	}
 	if err := store.ProbeCredentials(); err != nil {
-		return Account{}, err
+		return Account{}, signInError(err, "credential-store", "Unlock or start your system credential store, then try again")
 	}
 	server, err := authlib.Discover(run.ctx, address)
 	if err != nil {
-		return Account{}, err
+		return Account{}, authlibSignInError(err, "authlib-server")
 	}
 	reply, err := run.awaitInput(AuthlibCredentialsRequest{ServerName: server.Name(), ServerURL: server.Root()})
 	if err != nil {
@@ -149,7 +156,10 @@ func authlibSignIn(run taskRun, address string) (Account, error) {
 	run.report("Verifying credentials")
 	pending, err := server.Login(run.ctx, login.username, login.password)
 	if err != nil {
-		return Account{}, err
+		if authlib.CredentialsRejected(err) {
+			return Account{}, signInError(err, "authlib-credentials", "Check the username and password for this server")
+		}
+		return Account{}, authlibSignInError(err, "authlib-signin")
 	}
 	profiles := pending.Profiles()
 	profileID := profiles[0].ID
@@ -167,7 +177,20 @@ func authlibSignIn(run taskRun, address string) (Account, error) {
 	run.report("Preparing Minecraft profile")
 	account, credential, err := pending.Bind(run.ctx, profileID)
 	if err != nil {
-		return Account{}, err
+		return Account{}, authlibSignInError(err, "authlib-signin")
 	}
-	return account, store.AddWithCommit(run.ctx, account, credential, run.commit)
+	if err := store.AddWithCommit(run.ctx, account, credential, run.commit); err != nil {
+		return Account{}, signInError(err, "account-storage", "Check the system credential store and your account directory, then try again")
+	}
+	return account, nil
+}
+
+func authlibSignInError(err error, kind string) error {
+	switch {
+	case errors.Is(err, authlib.ErrNetwork), errors.Is(err, context.DeadlineExceeded):
+		kind = "network"
+	case errors.Is(err, authlib.ErrNoProfiles):
+		kind = "authlib-no-profiles"
+	}
+	return signInError(err, kind, "")
 }

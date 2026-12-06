@@ -18,6 +18,26 @@ import (
 	"github.com/zeithrold/block/internal/accounts"
 )
 
+var (
+	ErrNetwork    = errors.New("request to the Authlib server failed")
+	ErrNoProfiles = errors.New("the Authlib account has no Minecraft profiles")
+)
+
+type httpError struct {
+	stage  string
+	status int
+}
+
+func (e httpError) Error() string {
+	return fmt.Sprintf("%s: server returned HTTP %d", e.stage, e.status)
+}
+
+// CredentialsRejected reports an authentication refusal from the server.
+func CredentialsRejected(err error) bool {
+	var status httpError
+	return errors.As(err, &status) && (status.status == http.StatusUnauthorized || status.status == http.StatusForbidden)
+}
+
 const locationHeader = "X-Authlib-Injector-API-Location"
 
 type Client struct {
@@ -176,7 +196,7 @@ func (c Client) Login(ctx context.Context, username, password string) (PendingLo
 		profiles = []Profile{*result.Selected}
 	}
 	if len(profiles) == 0 {
-		return PendingLogin{}, errors.New("the Authlib account has no Minecraft profiles")
+		return PendingLogin{}, ErrNoProfiles
 	}
 	seen := make(map[string]bool)
 	for i, profile := range profiles {
@@ -264,14 +284,14 @@ func (c Client) request(ctx context.Context, method string, target *url.URL, dat
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, errors.New("request to the Authlib server failed")
+		return nil, ErrNetwork
 	}
 	return resp, nil
 }
 
 func decode(resp *http.Response, stage string, result any) error {
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s: server returned HTTP %d", stage, resp.StatusCode)
+		return httpError{stage: stage, status: resp.StatusCode}
 	}
 	const limit = 512 << 10
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))

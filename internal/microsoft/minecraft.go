@@ -103,7 +103,7 @@ func (c Client) GameSession(ctx context.Context, accessToken string) (GameSessio
 		return GameSession{}, errors.New("entitlement response from Minecraft did not include items")
 	}
 	if !slices.ContainsFunc(entitlements.Items, func(item struct{ Name string }) bool { return item.Name == "game_minecraft" }) {
-		return GameSession{}, failSignIn("We couldn't verify Minecraft: Java Edition access for this account", "Sign in with the Microsoft account that has access to Java Edition")
+		return GameSession{}, failSignIn("minecraft-access", "We couldn't verify Minecraft: Java Edition access for this account", "Sign in with the Microsoft account that has access to Java Edition")
 	}
 
 	var profile struct {

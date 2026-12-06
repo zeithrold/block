@@ -152,6 +152,10 @@ func (s *Service) hasActiveTasks() bool {
 }
 
 func (s *Service) activeLocked() bool {
+	if s.signInActiveLocked() {
+		return true
+	}
+
 	for _, task := range s.tasks {
 		if !task.finished {
 			return true

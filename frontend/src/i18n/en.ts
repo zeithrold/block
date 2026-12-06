@@ -1,0 +1,160 @@
+export const en = {
+  window: { minimize: 'Minimize window', close: 'Close window' },
+  common: {
+    back: 'Back',
+    continue: 'Continue',
+    cancel: 'Cancel',
+    retry: 'Try again',
+    copy: 'Copy',
+    copied: 'Copied',
+    working: 'Working…',
+  },
+  setup: {
+    title: 'First-time setup',
+    account: 'Account',
+    accountDescription: 'Add a Minecraft account.',
+    accountReady: 'Account added · {{name}}',
+    accountError: 'Could not check saved accounts.',
+    game: 'Game',
+    gameMissing: 'No games found in .minecraft.',
+    gameReady: 'Game detected in .minecraft',
+    gameError: 'Could not check .minecraft for games.',
+    skip: 'Skip setup',
+    loading: 'Checking setup…',
+    readError: 'Could not check this workspace’s setup.',
+    skipError: 'Could not save your setup choice. Check that Block can write to this folder and try again.',
+  },
+  home: { title: 'Welcome to Block' },
+  account: {
+    title: 'Add an account',
+    provider: { microsoft: 'Microsoft', authlib: 'Authlib', offline: 'Offline' },
+    microsoft: {
+      title: 'Sign in with Microsoft',
+      browser: 'Sign in with browser',
+      device: 'Use a device code',
+      preparing: 'Preparing Microsoft sign-in…',
+      browserInstructions: 'Sign in in your browser, then return to Block.',
+      deviceInstructions: 'Open the sign-in page and enter this code.',
+      waiting: 'Waiting for Microsoft sign-in…',
+      verifying: 'Verifying your Minecraft account…',
+      link: 'Sign-in link',
+      code: 'Device code',
+      open: 'Open browser',
+      browserError: 'Could not open the browser. Copy the link and open it manually.',
+      copyError: 'Could not copy automatically. Select and copy the text manually.',
+    },
+    authlib: {
+      title: 'Sign in with Authlib',
+      server: 'Server URL',
+      discovering: 'Looking up the Authlib server…',
+      serverTitle: 'Signing in to {{name}}',
+      username: 'Username for {{name}}',
+      password: 'Password for {{name}}',
+      signIn: 'Sign in',
+      profiles: 'Choose your Minecraft profile',
+      verifying: 'Verifying your Authlib account…',
+    },
+    offline: {
+      title: 'Add an offline account',
+      name: 'Minecraft player name',
+      hint: 'Use 1–16 letters (A–Z), digits, or underscores.',
+      add: 'Add account',
+    },
+    saving: 'Saving the account…',
+    cancelling: 'Cancelling sign-in…',
+    success: 'Account added',
+    successAccount: '{{name}} · {{provider}}',
+    finish: 'Back to setup',
+    failure: 'Unable to sign in',
+  },
+  failures: {
+    'unknown': {
+      reason: 'Block could not complete sign-in.',
+      next: 'Start sign-in again.',
+    },
+    'network': {
+      reason: 'Could not connect to the sign-in service.',
+      next: 'Check your internet connection and try again.',
+    },
+    'tls': {
+      reason: 'Could not verify the sign-in service’s certificate.',
+      next: 'Check your system clock and network settings, then try again.',
+    },
+    'rate-limited': {
+      reason: 'Microsoft received too many requests.',
+      next: 'Wait a moment and try again.',
+    },
+    'unavailable': {
+      reason: 'The sign-in service is temporarily unavailable.',
+      next: 'Try again later.',
+    },
+    'microsoft-service': {
+      reason: 'Microsoft couldn’t complete sign-in.',
+      next: 'Try again in a moment.',
+    },
+    'microsoft-config': {
+      reason: 'This build couldn’t use its Microsoft app registration.',
+      next: 'Use a Block build configured for Microsoft sign-in.',
+    },
+    'minecraft-access': {
+      reason: 'Could not verify Minecraft: Java Edition access for this account.',
+      next: 'Sign in with the Microsoft account that has access to Java Edition.',
+    },
+    'xbox-suspended': {
+      reason: 'This Xbox account is suspended.',
+      next: 'Check the account’s enforcement status on Xbox.',
+    },
+    'xbox-family': {
+      reason: 'Xbox family settings restrict sign-in for this account.',
+      next: 'Ask the family organizer to review the account’s Xbox settings.',
+    },
+    'xbox-family-group': {
+      reason: 'This child account must join an Xbox family group.',
+      next: 'Ask the family organizer to add the account and try again.',
+    },
+    'xbox-account': {
+      reason: 'Xbox couldn’t authorize this account.',
+      next: 'Sign in on xbox.com and follow the account prompts.',
+    },
+    'browser-callback': {
+      reason: 'Block couldn’t start the local browser callback.',
+      next: 'Use a device code to sign in.',
+    },
+    'authorization-declined': {
+      reason: 'Microsoft sign-in was declined.',
+      next: 'Start again and approve the request in your browser.',
+    },
+    'authorization-expired': {
+      reason: 'The authorization expired or is invalid.',
+      next: 'Start again for a new link or device code.',
+    },
+    'credential-store': {
+      reason: 'Block couldn’t access your system credential store.',
+      next: 'Unlock or start your system credential store, then try again.',
+    },
+    'account-storage': {
+      reason: 'Block couldn’t read or save the account.',
+      next: 'Check access to your account directory and credential store, then try again.',
+    },
+    'authlib-server': {
+      reason: 'Could not find an Authlib API at this URL.',
+      next: 'Check the server’s Authlib address and try again.',
+    },
+    'authlib-no-profiles': {
+      reason: 'This Authlib account has no Minecraft profiles.',
+      next: 'Create a Minecraft profile on the server, then try again.',
+    },
+    'authlib-credentials': {
+      reason: 'The Authlib server refused these credentials.',
+      next: 'Check the username and password for this server, then try again.',
+    },
+    'authlib-signin': {
+      reason: 'The Authlib server couldn’t complete sign-in.',
+      next: 'Check the server status and try again.',
+    },
+    'offline-name': {
+      reason: 'The player name is invalid.',
+      next: 'Use 1–16 letters (A–Z), digits, or underscores.',
+    },
+  },
+}

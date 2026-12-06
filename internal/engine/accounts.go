@@ -55,15 +55,32 @@ func (e *Engine) DefaultAccountStatus() (AccountStatus, error) {
 }
 
 func (e *Engine) AddOfflineAccount(ctx context.Context, name string) (Account, error) {
+	return addOfflineAccount(ctx, name, func(write func() error) error { return write() })
+}
+
+func (e *Engine) StartOfflineSignIn(ctx context.Context, name string) (SignInTask, error) {
+	task, err := e.tasks.start(ctx, taskSpec{
+		name: "Add offline account",
+		work: func(run taskRun) (any, error) {
+			return addOfflineAccount(run.ctx, name, run.commit)
+		},
+	})
+	return SignInTask{task}, err
+}
+
+func addOfflineAccount(ctx context.Context, name string, commit func(func() error) error) (Account, error) {
 	account, err := accounts.Offline(name)
 	if err != nil {
-		return Account{}, err
+		return Account{}, signInError(err, "offline-name", "Choose a valid Minecraft player name")
 	}
 	store, err := accounts.Open()
 	if err != nil {
-		return Account{}, err
+		return Account{}, signInError(err, "account-storage", "Check that Block can access your user configuration directory")
 	}
-	return account, store.Add(ctx, account, "")
+	if err := store.AddWithCommit(ctx, account, "", commit); err != nil {
+		return account, signInError(err, "account-storage", "Check that Block can access your user configuration directory")
+	}
+	return account, nil
 }
 
 func (e *Engine) UseAccount(ctx context.Context, selector string) (Account, error) {

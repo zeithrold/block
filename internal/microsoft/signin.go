@@ -99,7 +99,7 @@ func (c Client) device(ctx context.Context, notify func(context.Context, Authori
 	displayCtx, cancel := context.WithDeadline(ctx, device.Expiry)
 	defer cancel()
 	if err := notify(displayCtx, Authorization{URL: uri.String(), UserCode: device.UserCode}); err != nil {
-		return nil, err
+		return nil, authorizationWaitError(err)
 	}
 	token, err := c.oauth.DeviceAccessToken(ctx, device)
 	if err != nil {
@@ -118,7 +118,7 @@ func (c Client) callback(ctx context.Context, notify func(context.Context, Autho
 	defer cancel()
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp4", "127.0.0.1:0")
 	if err != nil {
-		return nil, failSignIn("could not start the local browser callback", "Run block-cli auth add microsoft --device-code")
+		return nil, failSignIn("browser-callback", "could not start the local browser callback", "Run block-cli auth add microsoft --device-code")
 	}
 	defer func() { _ = listener.Close() }()
 	address, ok := listener.Addr().(*net.TCPAddr)
@@ -146,7 +146,7 @@ func (c Client) callback(ctx context.Context, notify func(context.Context, Autho
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		result := callbackResult{code: q.Get("code")}
 		if q.Get("error") != "" || result.code == "" {
-			result.err = errors.New("sign-in was not authorized by Microsoft")
+			result.err = failSignIn("authorization-declined", "sign-in was not authorized by Microsoft", "Start sign-in again and approve the request in the browser")
 		}
 		select {
 		case results <- result:
@@ -164,11 +164,11 @@ func (c Client) callback(ctx context.Context, notify func(context.Context, Autho
 	}()
 	authURL := c.oauth.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("prompt", "select_account"))
 	if err := notify(ctx, Authorization{URL: authURL}); err != nil {
-		return nil, err
+		return nil, authorizationWaitError(err)
 	}
 	select {
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return nil, authorizationWaitError(ctx.Err())
 	case <-serverStopped:
 		return nil, errors.New("the browser callback stopped before completing sign-in")
 	case result := <-results:
@@ -191,11 +191,11 @@ func oauthError(ctx context.Context, operation string, err error) error {
 	if errors.As(err, &oauthErr) {
 		switch oauthErr.ErrorCode {
 		case "invalid_client", "unauthorized_client":
-			return failSignIn(operation+": Microsoft rejected this app registration", "Check the Microsoft app registration used by this build")
+			return failSignIn("microsoft-config", operation+": Microsoft rejected this app registration", "Check the Microsoft app registration used by this build")
 		case "access_denied", "authorization_declined":
-			return failSignIn("sign-in with Microsoft was declined", "Start sign-in again and approve the request in the browser")
+			return failSignIn("authorization-declined", "sign-in with Microsoft was declined", "Start sign-in again and approve the request in the browser")
 		case "expired_token", "invalid_grant":
-			return failSignIn(operation+": authorization expired or is invalid", "Start sign-in again to get a new authorization link or device code")
+			return failSignIn("authorization-expired", operation+": authorization expired or is invalid", "Start sign-in again to get a new authorization link or device code")
 		}
 		if oauthErr.Response != nil {
 			return serviceFailure(operation, oauthErr.Response.StatusCode)
@@ -206,4 +206,14 @@ func oauthError(ctx context.Context, operation string, err error) error {
 		return requestFailure(ctx, operation, err)
 	}
 	return fmt.Errorf("%s: sign-in request failed", operation)
+}
+
+func authorizationWaitError(err error) error {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return &SignInFailure{
+			Cause: err, Kind: "authorization-expired", Reason: "authorization expired",
+			NextStep: "Start sign-in again to get a new authorization link or device code",
+		}
+	}
+	return err
 }
