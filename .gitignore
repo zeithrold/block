@@ -2,3 +2,7 @@
 /dist/
 /block-cli
 /block-cli.exe
+/cmd/block/.windows-resources.*/
+/frontend/bindings/
+/frontend/dist/
+/frontend/node_modules/

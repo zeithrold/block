@@ -1,0 +1,24 @@
+dev_mode:
+  root_path: ../..
+  log_level: warn
+  debounce: 300
+  ignore:
+    dir: [.git, .minecraft, dist, node_modules]
+    watched_extension: ['*.go', '*.mod', '*.sum']
+    git_ignore: true
+  executes:
+    - name: Install frontend dependencies
+      cmd: pnpm --dir frontend install --frozen-lockfile
+      type: once
+    - name: Vite
+      cmd: pnpm --dir frontend dev
+      type: background
+      exit_policy: fail
+      readiness:
+        tcp: '127.0.0.1:9245'
+    - name: Generate bindings
+      cmd: wails3 generate bindings -ts -i -f "-tags=desktop" -d frontend/bindings ./cmd/block
+      type: blocking
+    - name: Block
+      cmd: go run -tags desktop ./cmd/block
+      type: primary

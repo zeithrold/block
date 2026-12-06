@@ -1,0 +1,295 @@
+package main
+
+import (
+	"archive/zip"
+	"context"
+	"debug/buildinfo"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+const (
+	module      = "github.com/zeithrold/block"
+	desktopDir  = "cmd/block"
+	iconPath    = desktopDir + "/assets/appicon.png"
+	macOSMinVer = "12.0"
+)
+
+var (
+	clientIDPattern = regexp.MustCompile(`^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$`)
+	apiKeyPattern   = regexp.MustCompile(`^[-a-zA-Z0-9$./_+=]+$`)
+)
+
+type desktopBuild struct {
+	ctx      context.Context
+	targetOS string
+	arch     string
+	stage    string
+	ldflags  string
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	err := run(ctx, os.Args[1:])
+	stop()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string) error {
+	if len(args) != 3 {
+		return errors.New("usage: go run ./cmd/build <os> <arch> <output-directory>")
+	}
+	targetOS, arch := args[0], args[1]
+	extension := ".zip"
+	switch targetOS + "/" + arch {
+	case "darwin/universal", "windows/amd64", "windows/arm64":
+	case "linux/amd64", "linux/arm64":
+		extension = ".tar.gz"
+	default:
+		return fmt.Errorf("unsupported desktop target %s/%s", targetOS, arch)
+	}
+	version := os.Getenv("BLOCK_VERSION")
+	if version == "" {
+		version = "dev"
+	}
+	name := fmt.Sprintf("block-desktop_%s_%s_%s%s", strings.TrimPrefix(version, "v"), targetOS, arch, extension)
+	if !filepath.IsLocal(name) || filepath.Base(name) != name {
+		return errors.New("BLOCK_VERSION must fit in a single archive filename")
+	}
+
+	ldflags, err := linkFlags()
+	if err != nil {
+		return err
+	}
+	output, err := filepath.Abs(args[2])
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(output, 0o750); err != nil { // #nosec G703 -- The caller explicitly selects the output directory.
+		return err
+	}
+	root, err := os.OpenRoot(output)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	stage, err := os.MkdirTemp(output, ".block-build-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.RemoveAll(filepath.Base(stage)) }()
+	archive := filepath.Join(stage, name)
+	build := desktopBuild{ctx: ctx, targetOS: targetOS, arch: arch, stage: stage, ldflags: ldflags}
+	switch targetOS {
+	case "darwin":
+		err = build.macOS(archive)
+	case "windows":
+		err = build.windows(archive)
+	case "linux":
+		err = build.linux(archive)
+	}
+	if err != nil {
+		return err
+	}
+	if err := root.Rename(filepath.Join(filepath.Base(stage), name), name); err != nil {
+		return err
+	}
+	fmt.Println(filepath.Join(output, name))
+	return nil
+}
+
+func linkFlags() (string, error) {
+	flags := "-s -w"
+	if clientID := os.Getenv("MICROSOFT_CLIENT_ID"); clientID != "" {
+		if !clientIDPattern.MatchString(clientID) {
+			return "", errors.New("MICROSOFT_CLIENT_ID must be a UUID")
+		}
+		flags += " -X " + module + "/internal/buildconfig.MicrosoftClientID=" + clientID
+	}
+	if apiKey := os.Getenv("CURSEFORGE_API_KEY"); apiKey != "" {
+		if !apiKeyPattern.MatchString(apiKey) {
+			return "", errors.New("CURSEFORGE_API_KEY contains invalid characters")
+		}
+		flags += " -X " + module + "/internal/buildconfig.CurseForgeAPIKey=" + apiKey
+	}
+	return flags, nil
+}
+
+func (b desktopBuild) compile(arch, output string, options ...string) error {
+	env := []string{"GOOS=" + b.targetOS, "GOARCH=" + arch, "CGO_ENABLED=1"}
+	ldflags := b.ldflags
+	switch b.targetOS {
+	case "darwin":
+		env = append(env,
+			"MACOSX_DEPLOYMENT_TARGET="+macOSMinVer,
+			"CGO_CFLAGS=-mmacosx-version-min="+macOSMinVer,
+			"CGO_LDFLAGS=-mmacosx-version-min="+macOSMinVer,
+		)
+	case "windows":
+		env = append(env, "CGO_ENABLED=0")
+		ldflags += " -H=windowsgui"
+	}
+	args := []string{"build", "-trimpath", "-buildvcs=false", "-tags", "desktop,production", "-ldflags", ldflags, "-o", output}
+	args = append(args, options...)
+	if err := execute(b.ctx, env, "go", append(args, "./"+desktopDir)...); err != nil {
+		return err
+	}
+	info, err := buildinfo.ReadFile(output)
+	if err != nil {
+		return err
+	}
+	for _, setting := range info.Settings {
+		if setting.Key == "GOARCH" && setting.Value == arch {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s does not contain a Go build for %s", output, arch)
+}
+
+func (b desktopBuild) macOS(archive string) error {
+	bundle := filepath.Join(b.stage, "Block.app")
+	contents := filepath.Join(bundle, "Contents")
+	binDir := filepath.Join(contents, "MacOS")
+	resources := filepath.Join(contents, "Resources")
+	for _, dir := range []string{binDir, resources} {
+		if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- The app bundle needs traversable directories after distribution.
+			return err
+		}
+	}
+	if err := copyFile(desktopDir+"/Info.plist", filepath.Join(contents, "Info.plist")); err != nil {
+		return err
+	}
+	if err := b.generateIcons(filepath.Join(resources, "Block.icns"), filepath.Join(b.stage, "Block.ico")); err != nil {
+		return err
+	}
+	intel := filepath.Join(b.stage, "Block-amd64")
+	apple := filepath.Join(b.stage, "Block-arm64")
+	if err := b.compile("amd64", intel); err != nil {
+		return err
+	}
+	if err := b.compile("arm64", apple); err != nil {
+		return err
+	}
+	binary := filepath.Join(binDir, "Block")
+	for _, command := range [][]string{
+		{"lipo", "-create", intel, apple, "-output", binary},
+		{"lipo", binary, "-verify_arch", "x86_64"},
+		{"lipo", binary, "-verify_arch", "arm64"},
+		{"codesign", "--force", "--sign", "-", bundle},
+		{"codesign", "--verify", "--strict", bundle},
+		{"ditto", "-c", "-k", "--keepParent", bundle, archive},
+	} {
+		if err := execute(b.ctx, nil, command[0], command[1:]...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b desktopBuild) windows(archive string) error {
+	icon := filepath.Join(b.stage, "Block.ico")
+	if err := b.generateIcons(filepath.Join(b.stage, "Block.icns"), icon); err != nil {
+		return err
+	}
+	resources, err := os.MkdirTemp(desktopDir, ".windows-resources.")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(resources) }()
+	if err := os.WriteFile(filepath.Join(resources, "resources.go"), []byte("package resources\n"), 0o600); err != nil {
+		return err
+	}
+	resource := filepath.Join(resources, "icon_windows_"+b.arch+".syso")
+	if err := execute(b.ctx, nil, "wails3", "generate", "syso", "-arch", b.arch, "-icon", icon,
+		"-manifest", desktopDir+"/assets/Block.exe.manifest", "-out", resource); err != nil {
+		return err
+	}
+	// Go opens .syso files directly. Overlay the import of the generated package instead.
+	importFile := filepath.Join(b.stage, "icon-import.go")
+	source := fmt.Sprintf("package main\nimport _ %q\n", module+"/"+filepath.ToSlash(resources))
+	if err := os.WriteFile(importFile, []byte(source), 0o600); err != nil {
+		return err
+	}
+	overlay, err := json.Marshal(struct{ Replace map[string]string }{
+		Replace: map[string]string{desktopDir + "/icon_resources_windows.go": importFile},
+	})
+	if err != nil {
+		return err
+	}
+	overlayFile := filepath.Join(b.stage, "icon-overlay.json")
+	if err := os.WriteFile(overlayFile, overlay, 0o600); err != nil {
+		return err
+	}
+	executable := filepath.Join(b.stage, "Block.exe")
+	if err := b.compile(b.arch, executable, "-overlay", overlayFile); err != nil {
+		return err
+	}
+	return zipFile(archive, executable)
+}
+
+func (b desktopBuild) linux(archive string) error {
+	if err := b.compile(b.arch, filepath.Join(b.stage, "block-desktop")); err != nil {
+		return err
+	}
+	if err := copyFile(iconPath, filepath.Join(b.stage, "block-desktop.png")); err != nil {
+		return err
+	}
+	return execute(b.ctx, nil, "tar", "-czf", archive, "-C", b.stage, "block-desktop", "block-desktop.png")
+}
+
+func (b desktopBuild) generateIcons(mac, windows string) error {
+	return execute(b.ctx, nil, "wails3", "generate", "icons", "-input", iconPath, "-macfilename", mac, "-windowsfilename", windows)
+}
+
+func execute(ctx context.Context, env []string, tool string, args ...string) error {
+	cmd := exec.CommandContext(ctx, tool, args...) // #nosec G204 G702 -- Build tools are fixed in code and receive arguments directly.
+	if len(env) != 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s: %w", filepath.Base(cmd.Path), err)
+	}
+	return nil
+}
+
+func copyFile(source, destination string) error {
+	data, err := os.ReadFile(source) // #nosec G304 -- Read the checked-in app icon or bundle plist.
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(destination, data, 0o644) // #nosec G306 G703 -- Public resources are written to fixed paths in staging.
+}
+
+func zipFile(archive, source string) (err error) {
+	input, err := os.Open(source) // #nosec G304 -- Package the executable just built in the staging directory.
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, input.Close()) }()
+	out, err := os.Create(archive) // #nosec G304 G703 -- Write the validated archive name inside the staging directory.
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, out.Close()) }()
+	writer := zip.NewWriter(out)
+	defer func() { err = errors.Join(err, writer.Close()) }()
+	entry, err := writer.Create(filepath.Base(source))
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(entry, input)
+	return err
+}

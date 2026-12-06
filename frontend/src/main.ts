@@ -1,0 +1,1 @@
+import '@wailsio/runtime'

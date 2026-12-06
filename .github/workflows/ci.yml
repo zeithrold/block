@@ -63,10 +63,84 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  desktop:
+    name: Build desktop (${{ matrix.os }} ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: darwin
+            arch: universal
+            runner: macos-15
+            extension: zip
+          - os: windows
+            arch: amd64
+            runner: windows-2025
+            extension: zip
+          - os: windows
+            arch: arm64
+            runner: windows-11-arm
+            extension: zip
+          - os: linux
+            arch: amd64
+            runner: ubuntu-24.04
+            extension: tar.gz
+          - os: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            extension: tar.gz
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.26.x'
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.21.0'
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: frontend/package.json
+          cache: true
+          cache_dependency_path: frontend/pnpm-lock.yaml
+      - name: Install native Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev pkg-config
+      - name: Build frontend
+        shell: bash
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          wails_bin="$(go env GOPATH)/bin"
+          if [[ "$RUNNER_OS" == Windows ]]; then wails_bin=$(cygpath -m "$wails_bin"); fi
+          printf '%s\n' "$wails_bin" >> "$GITHUB_PATH"
+          "$wails_bin/wails3" generate bindings -ts -i -f '-tags=desktop' -d frontend/bindings ./cmd/block
+          pnpm --dir frontend install --frozen-lockfile
+          pnpm --dir frontend build
+      - name: Lint frontend
+        if: matrix.os == 'linux' && matrix.arch == 'amd64'
+        run: pnpm --dir frontend lint
+      - name: Build desktop package
+        env:
+          BLOCK_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+          MICROSOFT_CLIENT_ID: ${{ github.ref_type == 'tag' && secrets.MICROSOFT_CLIENT_ID || '' }}
+          CURSEFORGE_API_KEY: ${{ github.ref_type == 'tag' && secrets.CURSEFORGE_API_KEY || '' }}
+        run: go run ./cmd/build ${{ matrix.os }} ${{ matrix.arch }} dist/desktop
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: block-desktop-${{ matrix.os }}_${{ matrix.arch }}
+          path: dist/desktop/*_${{ matrix.os }}_${{ matrix.arch }}.${{ matrix.extension }}
+          if-no-files-found: error
+
   release:
     name: Build and publish release archives
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [lint, test]
+    needs: [lint, test, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -78,6 +152,11 @@ jobs:
       - uses: actions/setup-go@v7.1.0
         with:
           go-version: '1.26.x'
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: block-desktop-*
+          path: ${{ runner.temp }}/block-release
+          merge-multiple: true
       - name: Build release archives
         shell: bash
         env:
@@ -113,6 +192,10 @@ jobs:
                 tar -czf "$archives/$target.tar.gz" -C "$staging" "$name" -C "$GITHUB_WORKSPACE" README.md
               fi
             done
+          done
+          version=${GITHUB_REF_NAME#v}
+          for desktop in darwin_universal.zip windows_amd64.zip windows_arm64.zip linux_amd64.tar.gz linux_arm64.tar.gz; do
+            test -s "$archives/block-desktop_${version}_$desktop"
           done
           (cd "$archives" && sha256sum -- *.tar.gz *.zip > SHA256SUMS)
       - name: Publish GitHub Release
