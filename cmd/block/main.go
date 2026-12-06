@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -16,6 +17,11 @@ import (
 
 //go:embed assets/appicon.png
 var appIcon []byte
+
+const (
+	windowWidth  = 360
+	windowHeight = 720
+)
 
 func main() {
 	if err := run(); err != nil {
@@ -77,14 +83,30 @@ func runDesktop(workspace string, logger, wailsLogger *slog.Logger) error {
 		return err
 	}
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     "Block",
-		URL:       "/",
-		Width:     1120,
-		Height:    760,
-		MinWidth:  560,
-		MinHeight: 520,
-		Frameless: true,
+		Title:                 "Block",
+		URL:                   "/",
+		Width:                 windowWidth,
+		Height:                windowHeight,
+		MinWidth:              windowWidth,
+		MinHeight:             windowHeight,
+		MaxWidth:              windowWidth,
+		MaxHeight:             windowHeight,
+		DisableResize:         true,
+		Frameless:             true,
+		MaximiseButtonState:   application.ButtonDisabled,
+		FullscreenButtonState: application.ButtonDisabled,
+		Mac: application.MacWindow{
+			CollectionBehavior: application.MacWindowCollectionBehaviorFullScreenNone,
+		},
 	})
+	if runtime.GOOS == "darwin" {
+		window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+			// Wails creates the initial AppKit window one point smaller on each axis.
+			if width, height := window.Size(); width != windowWidth || height != windowHeight {
+				window.SetSize(windowWidth, windowHeight)
+			}
+		})
+	}
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		if !canQuit() {
 			event.Cancel()
