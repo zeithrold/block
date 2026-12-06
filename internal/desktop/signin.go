@@ -20,6 +20,7 @@ type SignInStatus struct {
 	Verifying     bool                 `json:"verifying"`
 	Problem       string               `json:"problem"`
 	Account       string               `json:"account"`
+	Avatar        string               `json:"avatar"`
 	CanCancel     bool                 `json:"canCancel"`
 	RequestID     uint64               `json:"requestId"`
 	Authorization *SignInAuthorization `json:"authorization"`
@@ -44,6 +45,15 @@ type desktopSignIn struct {
 	authlib   *engine.AuthlibSignInTask
 }
 
+func (s *desktopSignIn) result() (string, string, bool) {
+	if s.microsoft != nil {
+		result, ok := s.microsoft.Profile()
+		return result.Name, result.Avatar, ok
+	}
+	account, ok := s.task.Result()
+	return account.Name, "", ok
+}
+
 func (s *Service) StartSignIn(request SignInRequest) (uint64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -55,7 +65,9 @@ func (s *Service) StartSignIn(request SignInRequest) (uint64, error) {
 	switch request.Provider {
 	case "microsoft":
 		var task engine.MicrosoftSignInTask
-		task, err = s.engine.StartMicrosoftSignIn(s.ctx, request.DeviceCode)
+		task, err = s.engine.StartMicrosoftSignIn(s.ctx, engine.MicrosoftSignInOptions{
+			DeviceCode: request.DeviceCode, IncludeAvatar: true,
+		})
 		signIn.task, signIn.microsoft = task.SignInTask, &task
 	case "authlib":
 		var task engine.AuthlibSignInTask
@@ -91,8 +103,8 @@ func (s *Service) SignIn(id uint64) (*SignInStatus, error) {
 		status.MicrosoftStep = engine.MicrosoftSignInStep(snapshot.Stage)
 	}
 	if snapshot.State.Done() {
-		if account, ok := signIn.task.Result(); ok {
-			status.Account = account.Name
+		if name, avatar, ok := signIn.result(); ok {
+			status.Account, status.Avatar = name, avatar
 		} else if snapshot.State != engine.TaskCancelled {
 			var problem *engine.SignInError
 			status.Problem = "unknown"

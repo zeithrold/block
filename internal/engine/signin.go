@@ -32,6 +32,25 @@ func signInError(err error, kind, nextStep string) *SignInError {
 
 type MicrosoftSignInTask struct{ SignInTask }
 
+type MicrosoftSignInOptions struct {
+	DeviceCode    bool
+	IncludeAvatar bool
+}
+
+type MicrosoftSignInResult struct {
+	Account
+	Avatar string
+}
+
+func (t MicrosoftSignInTask) Profile() (MicrosoftSignInResult, bool) {
+	return taskResult[MicrosoftSignInResult](t.TaskHandle)
+}
+
+func (t MicrosoftSignInTask) Result() (Account, bool) {
+	result, ok := t.Profile()
+	return result.Account, ok
+}
+
 const savingMicrosoftAccount = "Saving Microsoft account"
 
 // MicrosoftSignInStep is the current verification action, or zero while awaiting authorization.
@@ -61,42 +80,46 @@ func (t MicrosoftSignInTask) AcknowledgeAuthorization(id InputRequestID) error {
 	return t.submitInput(id, struct{}{})
 }
 
-func (e *Engine) StartMicrosoftSignIn(ctx context.Context, deviceCode bool) (MicrosoftSignInTask, error) {
+func (e *Engine) StartMicrosoftSignIn(ctx context.Context, options MicrosoftSignInOptions) (MicrosoftSignInTask, error) {
 	task, err := e.tasks.start(ctx, taskSpec{
 		name: "Sign in to Microsoft",
-		work: func(run taskRun) (any, error) { return microsoftSignIn(run, deviceCode) },
+		work: func(run taskRun) (any, error) { return microsoftSignIn(run, options) },
 	})
 	return MicrosoftSignInTask{SignInTask{task}}, err
 }
 
-func microsoftSignIn(run taskRun, deviceCode bool) (Account, error) {
+func microsoftSignIn(run taskRun, options MicrosoftSignInOptions) (MicrosoftSignInResult, error) {
 	client, err := microsoft.New(strings.TrimSpace(buildconfig.MicrosoftClientID))
 	if err != nil {
-		return Account{}, microsoftSignInError(err, "microsoft-config", "Use a Block build configured with a Microsoft Client ID")
+		return MicrosoftSignInResult{}, microsoftSignInError(err, "microsoft-config", "Use a Block build configured with a Microsoft Client ID")
 	}
 	store, err := accounts.Open()
 	if err != nil {
-		return Account{}, microsoftSignInError(err, "account-storage", "Check that Block can access your user configuration directory")
+		return MicrosoftSignInResult{}, microsoftSignInError(err, "account-storage", "Check that Block can access your user configuration directory")
 	}
 	if err := store.ProbeCredentials(); err != nil {
-		return Account{}, microsoftSignInError(err, "credential-store", "Unlock or start your system credential store, then try again")
+		return MicrosoftSignInResult{}, microsoftSignInError(err, "credential-store", "Unlock or start your system credential store, then try again")
 	}
-	token, err := client.Acquire(run.ctx, deviceCode, func(ctx context.Context, prompt microsoft.Authorization) error {
+	token, err := client.Acquire(run.ctx, options.DeviceCode, func(ctx context.Context, prompt microsoft.Authorization) error {
 		_, err := run.awaitInputUntil(ctx, prompt)
 		return err
 	})
 	if err != nil {
-		return Account{}, microsoftSignInError(err, "microsoft-service", "Start sign-in again and complete authorization in the browser")
+		return MicrosoftSignInResult{}, microsoftSignInError(err, "microsoft-service", "Start sign-in again and complete authorization in the browser")
 	}
-	account, err := client.MinecraftAccount(run.ctx, token, run.report)
+	profile, err := client.MinecraftAccount(run.ctx, token, run.report)
 	if err != nil {
-		return Account{}, microsoftSignInError(err, "microsoft-service", "Start sign-in again. If it still fails, report the reason shown above")
+		return MicrosoftSignInResult{}, microsoftSignInError(err, "microsoft-service", "Start sign-in again. If it still fails, report the reason shown above")
+	}
+	result := MicrosoftSignInResult{Account: profile.Account}
+	if options.IncludeAvatar {
+		result.Avatar = client.SkinAvatar(run.ctx, profile.SkinURL)
 	}
 	run.report(savingMicrosoftAccount)
-	if err := store.AddWithCommit(run.ctx, account, token.RefreshToken, run.commit); err != nil {
-		return Account{}, microsoftSignInError(err, "account-storage", "Check the system credential store and your account directory, then try again")
+	if err := store.AddWithCommit(run.ctx, result.Account, token.RefreshToken, run.commit); err != nil {
+		return MicrosoftSignInResult{}, microsoftSignInError(err, "account-storage", "Check the system credential store and your account directory, then try again")
 	}
-	return account, nil
+	return result, nil
 }
 
 func microsoftSignInError(err error, kind, nextStep string) error {

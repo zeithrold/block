@@ -39,19 +39,18 @@ func (token xboxToken) hash() (string, error) {
 	return token.DisplayClaims.XUI[0].UserHash, nil
 }
 
-func (c Client) MinecraftAccount(ctx context.Context, token *oauth2.Token, report func(string)) (accounts.Account, error) {
+func (c Client) MinecraftAccount(ctx context.Context, token *oauth2.Token, report func(string)) (GameSession, error) {
 	if token.RefreshToken == "" || token.AccessToken == "" {
-		return accounts.Account{}, errors.New("required OAuth tokens were missing from the Microsoft response")
+		return GameSession{}, errors.New("required OAuth tokens were missing from the Microsoft response")
 	}
-
-	session, err := c.gameSession(ctx, token.AccessToken, report)
-	return session.Account, err
+	return c.gameSession(ctx, token.AccessToken, report)
 }
 
 type GameSession struct {
 	Account     accounts.Account
 	AccessToken string
 	XUID        string
+	SkinURL     string
 }
 
 func (c Client) GameSession(ctx context.Context, accessToken string) (GameSession, error) {
@@ -118,6 +117,7 @@ func (c Client) gameSession(ctx context.Context, accessToken string, report func
 	report(FetchingProfile)
 	var profile struct {
 		ID, Name string
+		Skins    []struct{ State, URL string }
 	}
 	err = c.request(ctx, "Minecraft profile", "https://api.minecraftservices.com/minecraft/profile", minecraft.AccessToken, nil, &profile)
 	if err != nil {
@@ -127,7 +127,14 @@ func (c Client) gameSession(ctx context.Context, accessToken string, report func
 	if err != nil {
 		return GameSession{}, err
 	}
-	return GameSession{Account: account, AccessToken: minecraft.AccessToken, XUID: xsts.DisplayClaims.XUI[0].XUID}, nil
+	session := GameSession{Account: account, AccessToken: minecraft.AccessToken, XUID: xsts.DisplayClaims.XUI[0].XUID}
+	for _, skin := range profile.Skins {
+		if skin.State == "ACTIVE" {
+			session.SkinURL = skin.URL
+			break
+		}
+	}
+	return session, nil
 }
 
 func (c Client) request(ctx context.Context, stage, endpoint, bearer string, body any, result any) error {

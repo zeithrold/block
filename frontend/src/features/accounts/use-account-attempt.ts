@@ -25,6 +25,7 @@ const pendingSignIn: SignInStatus = {
   state: 'running',
   problem: '',
   account: '',
+  avatar: '',
   authorization: null,
   server: null,
   profiles: null,

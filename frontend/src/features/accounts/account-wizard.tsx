@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActionMenuList } from '@/components/action-menu-list'
 import { Button } from '@/components/ui/button'
+import { WizardActions, WizardLayout } from '@/components/wizard-actions'
 import { WizardMotion } from '@/components/wizard-motion'
 import { WizardStep } from '@/components/wizard-step'
 import { AccountField, AuthlibCredentials } from './account-forms'
@@ -35,22 +36,37 @@ const scenes = { choose: 0, signIn: 1, credentials: 2, profiles: 3, complete: 4 
 export function AccountWizard({ onExit }: { onExit: () => void }): ReactElement {
   const [provider, setProvider] = useState<Provider | null>(null)
   const attempt = useAccountAttempt()
+  const cancelled = provider === 'microsoft' && attempt.status.state === 'cancelled' && !attempt.busy
+  const selected = cancelled ? null : provider
   return (
-    <WizardMotion axis="horizontal" scene={accountScene(provider, attempt)}>
-      {provider === null
-        ? <ProviderPicker onExit={onExit} onSelect={setProvider} />
-        : (
-            <ProviderWizard
-              provider={provider}
-              attempt={attempt}
-              onBack={() => {
-                attempt.reset()
-                setProvider(null)
-              }}
-              onFinish={onExit}
-            />
-          )}
-    </WizardMotion>
+    <WizardLayout>
+      <WizardMotion axis="horizontal" scene={accountScene(selected, attempt)}>
+        {selected === null
+          ? (
+              <ProviderPicker
+                onExit={onExit}
+                onSelect={(choice) => {
+                  attempt.reset()
+                  setProvider(choice)
+                  if (choice === 'microsoft') {
+                    attempt.start(choice, {})
+                  }
+                }}
+              />
+            )
+          : (
+              <ProviderWizard
+                provider={selected}
+                attempt={attempt}
+                onBack={() => {
+                  attempt.reset()
+                  setProvider(null)
+                }}
+                onFinish={onExit}
+              />
+            )}
+      </WizardMotion>
+    </WizardLayout>
   )
 }
 
@@ -96,7 +112,7 @@ function ProviderWizard({ provider, attempt, onBack, onFinish }: {
   const { t } = useTranslation()
   const { id, status, busy, authlibStep } = attempt
   if (status.state === 'succeeded') {
-    return <SignInSuccess provider={provider} account={status.account} onFinish={onFinish} />
+    return <SignInSuccess provider={provider} account={status.account} avatar={status.avatar} onFinish={onFinish} />
   }
 
   const activeId = roundIsOver(status.state) ? null : id
@@ -192,14 +208,17 @@ function AuthlibRetry({ attempt, step }: { attempt: AccountAttempt, step: Authli
       {request === null
         ? null
         : (
-            <Button
-              type="button"
-              onClick={() => {
-                start('authlib', { server: request.server }, { kind: 'credentials', server: step.server })
-              }}
-            >
-              {t('common.retry')}
-            </Button>
+            <WizardActions primary={(
+              <Button
+                type="button"
+                onClick={() => {
+                  start('authlib', { server: request.server }, { kind: 'credentials', server: step.server })
+                }}
+              >
+                {t('common.retry')}
+              </Button>
+            )}
+            />
           )}
     </>
   )
@@ -248,7 +267,7 @@ function SignInProgress(props: SignInProgressProps): ReactElement {
       <SignInStep {...props} />
       {actionFailed || readFailed ? <SignInFailure problem="unknown" card={props.provider === 'microsoft'} /> : null}
       {readFailed
-        ? <Button type="button" variant="outline" onClick={refresh}>{t('common.retry')}</Button>
+        ? <WizardActions primary={<Button type="button" onClick={refresh}>{t('common.retry')}</Button>} />
         : null}
     </>
   )

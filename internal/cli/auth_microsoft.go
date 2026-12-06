@@ -25,7 +25,7 @@ func newMicrosoftCommand() *cobra.Command {
 			var task engine.MicrosoftSignInTask
 			err := withTaskProgress(cmd, launcher, "", func(ctx context.Context) (engine.TaskHandle, error) {
 				var err error
-				task, err = launcher.StartMicrosoftSignIn(ctx, deviceCode)
+				task, err = launcher.StartMicrosoftSignIn(ctx, engine.MicrosoftSignInOptions{DeviceCode: deviceCode})
 				return task.TaskHandle, err
 			}, func(id engine.InputRequestID) error {
 				request, ok := task.Authorization(id)

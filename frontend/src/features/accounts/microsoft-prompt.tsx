@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
+import { WizardActions } from '@/components/wizard-actions'
 import { SignInStatusLine } from './sign-in-busy'
 
 function PromptError({ children }: PropsWithChildren): ReactElement {
@@ -138,18 +139,6 @@ function useBrowserHandoff(id: number, { url, userCode, requestId }: Authorizati
   }
 }
 
-function HandoffError({ retry, busy }: { retry: () => void, busy: boolean }): ReactElement {
-  const { t } = useTranslation()
-  return (
-    <PromptError>
-      <p>{t('account.microsoft.handoffError')}</p>
-      <Button type="button" size="sm" variant="outline" onClick={retry} disabled={busy}>
-        {t('common.retry')}
-      </Button>
-    </PromptError>
-  )
-}
-
 export function MicrosoftPrompt({ id, prompt, busy, switchMethod }: {
   id: number
   prompt: AuthorizationPrompt
@@ -158,6 +147,9 @@ export function MicrosoftPrompt({ id, prompt, busy, switchMethod }: {
 }): ReactElement {
   const { t } = useTranslation()
   const device = prompt.userCode !== ''
+  const field = device
+    ? { kind: 'code', value: prompt.userCode } as const
+    : { kind: 'link', value: prompt.url } as const
   const { handoffError, open, retry } = useBrowserHandoff(id, prompt)
   const status = handoffError
     ? { label: t('account.microsoft.paused'), status: 'pending' as const }
@@ -186,10 +178,15 @@ export function MicrosoftPrompt({ id, prompt, busy, switchMethod }: {
   return (
     <>
       <SignInStatusLine {...status} />
-      <CopyField kind={device ? 'code' : 'link'} value={device ? prompt.userCode : prompt.url}>
-        {handoffError ? <HandoffError retry={retry} busy={busy} /> : null}
+      <CopyField {...field}>
+        {handoffError && <PromptError>{t('account.microsoft.handoffError')}</PromptError>}
       </CopyField>
       <ActionMenuList rows={rows} />
+      {handoffError && (
+        <WizardActions
+          primary={<Button type="button" onClick={retry} disabled={busy}>{t('common.retry')}</Button>}
+        />
+      )}
     </>
   )
 }

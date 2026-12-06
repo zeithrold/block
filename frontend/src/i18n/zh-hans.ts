@@ -31,9 +31,10 @@ export const zhHans = {
     title: '添加账号',
     provider: { microsoft: 'Microsoft', authlib: 'Authlib', offline: '离线' },
     microsoft: {
+      accountLabel: 'Microsoft 账号',
+      successTitle: '登录完成',
+      successDescription: '现在可以使用你的 Minecraft 账号了。',
       title: '登录 Microsoft 账号',
-      browser: '使用浏览器登录',
-      device: '使用设备代码',
       preparing: '正在准备 Microsoft 登录…',
       browserTitle: '在浏览器中完成 Microsoft 登录',
       browserInstructions: '请使用你用来游玩 Minecraft：Java 版的 Microsoft 账号。',
@@ -141,7 +142,7 @@ export const zhHans = {
     },
     'browser-callback': {
       reason: 'Block 无法启动本地浏览器回调。',
-      next: '请改用设备代码登录。',
+      next: '请确认 Block 可以接收本地连接，然后重试。',
     },
     'authorization-declined': {
       reason: 'Microsoft 登录请求被拒绝。',

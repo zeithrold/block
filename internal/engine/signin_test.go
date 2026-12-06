@@ -1,10 +1,15 @@
 package engine
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"io"
 	"net/http"
 	"strings"
@@ -98,6 +103,16 @@ func TestAuthlibTaskPromptsAndSavesSelectedProfile(t *testing.T) {
 }
 
 func TestMicrosoftDeviceTaskPromptsAndStoresRefreshToken(t *testing.T) {
+	const texturePath = "/texture/00112233445566778899aabbccddeeff"
+	skin := image.NewNRGBA(image.Rect(0, 0, 64, 64))
+	facePixel := color.NRGBA{R: 200, A: 255}
+	hatPixel := color.NRGBA{G: 200, A: 255}
+	skin.Set(8, 8, facePixel)
+	skin.Set(41, 8, hatPixel)
+	var texture bytes.Buffer
+	if err := png.Encode(&texture, skin); err != nil {
+		t.Fatal(err)
+	}
 	old := buildconfig.MicrosoftClientID
 	buildconfig.MicrosoftClientID = "00112233-4455-6677-8899-aabbccddeeff"
 	t.Cleanup(func() { buildconfig.MicrosoftClientID = old })
@@ -115,7 +130,12 @@ func TestMicrosoftDeviceTaskPromptsAndStoresRefreshToken(t *testing.T) {
 		case "/entitlements/mcstore":
 			body = `{"items":[{"name":"game_minecraft"}]}`
 		case "/minecraft/profile":
-			body = `{"id":"00112233445566778899aabbccddeeff","name":"Alex"}`
+			body = `{"id":"00112233445566778899aabbccddeeff","name":"Alex","skins":[{"state":"ACTIVE","url":"http://textures.minecraft.net` + texturePath + `"}]}`
+		case texturePath:
+			if req.URL.Scheme != "https" || req.URL.Host != "textures.minecraft.net" || req.Header.Get("Authorization") != "" {
+				t.Error("expected a credential-free HTTPS skin download")
+			}
+			body = texture.String()
 		default:
 			return nil, fmt.Errorf("unexpected fixture request %s", req.URL.Path)
 		}
@@ -125,7 +145,7 @@ func TestMicrosoftDeviceTaskPromptsAndStoresRefreshToken(t *testing.T) {
 	defer cancel()
 	sub := launcher.Subscribe()
 	defer sub.Close()
-	task, err := launcher.StartMicrosoftSignIn(ctx, true)
+	task, err := launcher.StartMicrosoftSignIn(ctx, MicrosoftSignInOptions{DeviceCode: true, IncludeAvatar: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,6 +162,18 @@ func TestMicrosoftDeviceTaskPromptsAndStoresRefreshToken(t *testing.T) {
 	account, ok := task.Result()
 	if !ok || account.Name != "Alex" || account.Provider != "microsoft" {
 		t.Fatalf("unexpected signed-in account %+v", account)
+	}
+	profile, ok := task.Profile()
+	if !ok {
+		t.Fatal("missing Microsoft sign-in profile")
+	}
+	head, err := png.Decode(base64.NewDecoder(base64.StdEncoding, strings.NewReader(profile.Avatar)))
+	if err != nil {
+		t.Fatalf("invalid avatar PNG: %v", err)
+	}
+	if head.Bounds() != image.Rect(0, 0, 8, 8) || color.NRGBAModel.Convert(head.At(0, 0)) != facePixel ||
+		color.NRGBAModel.Convert(head.At(1, 0)) != hatPixel {
+		t.Fatal("avatar does not match the skin's face and overlay")
 	}
 	secret, err := (credential.Keyring{}).Get(account.ID)
 	if err != nil || secret != "synthetic-renewal" {

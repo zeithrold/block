@@ -121,7 +121,8 @@ func TestMinecraftOwnershipAndProfile(t *testing.T) {
 	token := &oauth2.Token{AccessToken: "synthetic-access", RefreshToken: "synthetic-refresh"}
 	var steps []string
 	report := func(step string) { steps = append(steps, step) }
-	account, err := client.MinecraftAccount(context.Background(), token, report)
+	session, err := client.MinecraftAccount(context.Background(), token, report)
+	account := session.Account
 	if err != nil || account.Name != "Alex" || account.ClientID != testClientID {
 		t.Fatalf("profile resolution failed: %+v, %v", account, err)
 	}

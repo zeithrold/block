@@ -29,9 +29,10 @@ export const en = {
     title: 'Add an account',
     provider: { microsoft: 'Microsoft', authlib: 'Authlib', offline: 'Offline' },
     microsoft: {
+      accountLabel: 'Microsoft Account',
+      successTitle: 'You’re all set',
+      successDescription: 'Your Minecraft account is ready to use.',
       title: 'Sign in with Microsoft',
-      browser: 'Sign in with browser',
-      device: 'Use a device code',
       preparing: 'Preparing Microsoft sign-in…',
       browserTitle: 'Finish Microsoft sign-in in your browser',
       browserInstructions: 'Use the Microsoft account you play Minecraft: Java Edition with.',
@@ -147,7 +148,7 @@ export const en = {
     },
     'browser-callback': {
       reason: 'Block couldn’t start the local browser callback.',
-      next: 'Use a device code to sign in.',
+      next: 'Check that Block can accept local connections, then try again.',
     },
     'authorization-declined': {
       reason: 'Microsoft sign-in was declined.',

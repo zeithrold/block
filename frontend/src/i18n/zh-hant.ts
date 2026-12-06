@@ -31,9 +31,10 @@ export const zhHant = {
     title: '新增帳號',
     provider: { microsoft: 'Microsoft', authlib: 'Authlib', offline: '離線' },
     microsoft: {
+      accountLabel: 'Microsoft 帳號',
+      successTitle: '登入完成',
+      successDescription: '現在可以使用你的 Minecraft 帳號了。',
       title: '登入 Microsoft 帳號',
-      browser: '使用瀏覽器登入',
-      device: '使用裝置代碼',
       preparing: '正在準備 Microsoft 登入…',
       browserTitle: '在瀏覽器中完成 Microsoft 登入',
       browserInstructions: '請使用你用來遊玩 Minecraft：Java 版的 Microsoft 帳號。',
@@ -141,7 +142,7 @@ export const zhHant = {
     },
     'browser-callback': {
       reason: 'Block 無法啟動本機瀏覽器回呼。',
-      next: '請改用裝置代碼登入。',
+      next: '請確認 Block 可以接收本機連線，然後重試。',
     },
     'authorization-declined': {
       reason: 'Microsoft 登入要求遭拒絕。',

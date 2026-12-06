@@ -4,6 +4,7 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { WizardActions } from '@/components/wizard-actions'
 
 export function AccountField({ provider, value, onSubmit, busy }: {
   provider: 'offline' | 'authlib'
@@ -17,6 +18,7 @@ export function AccountField({ provider, value, onSubmit, busy }: {
 
   return (
     <form
+      id={`${id}-form`}
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
@@ -47,7 +49,7 @@ export function AccountField({ provider, value, onSubmit, busy }: {
           ? <p id={`${id}-hint`} className="text-xs text-muted-foreground">{t('account.offline.hint')}</p>
           : null}
       </div>
-      <Button type="submit" disabled={busy}>{t(offline ? 'account.offline.add' : 'common.continue')}</Button>
+      <SubmitAction form={`${id}-form`} busy={busy} label={t(offline ? 'account.offline.add' : 'common.continue')} />
     </form>
   )
 }
@@ -62,6 +64,7 @@ export function AuthlibCredentials({ server, busy, onSubmit }: {
 
   return (
     <form
+      id={`${id}-form`}
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
@@ -107,7 +110,11 @@ export function AuthlibCredentials({ server, busy, onSubmit }: {
           required
         />
       </div>
-      <Button type="submit" disabled={busy}>{t('account.authlib.signIn')}</Button>
+      <SubmitAction form={`${id}-form`} busy={busy} label={t('account.authlib.signIn')} />
     </form>
   )
+}
+
+function SubmitAction({ form, busy, label }: { form: string, busy: boolean, label: string }): ReactElement {
+  return <WizardActions primary={<Button type="submit" form={form} disabled={busy}>{label}</Button>} />
 }
