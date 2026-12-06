@@ -2,7 +2,7 @@ import type { PropsWithChildren, ReactElement, ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
+import * as AppBarLeading from '@/app/app-bar-leading'
 
 type WizardStepProps = PropsWithChildren<{
   title: string
@@ -18,7 +18,7 @@ export function WizardStep(props: WizardStepProps): ReactElement {
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (focusTitle) {
-      headingRef.current?.focus()
+      headingRef.current?.focus({ preventScroll: true })
     }
   }, [focusTitle, title])
 
@@ -27,10 +27,9 @@ export function WizardStep(props: WizardStepProps): ReactElement {
       {onBack === undefined
         ? null
         : (
-            <Button type="button" variant="ghost" size="sm" onClick={onBack} className="-ms-2 mb-4">
-              <ArrowLeft aria-hidden="true" />
-              {t('common.back')}
-            </Button>
+            <AppBarLeading.Container>
+              <AppBarLeading.Button icon={ArrowLeft} label={t('common.back')} onClick={onBack} />
+            </AppBarLeading.Container>
           )}
       {icon === undefined
         ? null

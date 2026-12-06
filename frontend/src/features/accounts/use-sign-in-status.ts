@@ -1,18 +1,28 @@
-import type { SignInAuthorization, SignInStatus } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
+import type {
+  SignInAuthorization,
+  SignInServer,
+  SignInStatus,
+} from '../../../bindings/github.com/zeithrold/block/internal/desktop'
 import { Events } from '@wailsio/runtime'
 import { useEffect, useState } from 'react'
 import { Service } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
 
 export type AuthorizationPrompt = SignInAuthorization & { requestId: number }
 
+export type AuthlibStep = {
+  kind: 'credentials' | 'profiles'
+  server: SignInServer | null
+}
+
 type SignInView = {
   id: number
   status: SignInStatus | null
   authorization: AuthorizationPrompt | null
+  authlibStep: AuthlibStep | null
   failed: boolean
 }
 
-export function useSignInStatus(id: number | null): {
+export function useSignInStatus(id: number | null, initialStep: AuthlibStep | null): {
   view: SignInView | null
   refresh: () => void
 } {
@@ -35,7 +45,7 @@ export function useSignInStatus(id: number | null): {
       pending = false
       const receive = (status: SignInStatus | null) => {
         if (current) {
-          setView(previous => updateView(id, status, previous))
+          setView(previous => updateView(id, status, previous, initialStep))
         }
         reading = false
         if (pending) {
@@ -52,7 +62,11 @@ export function useSignInStatus(id: number | null): {
       current = false
       stop()
     }
-  }, [id, revision])
+  }, [
+    id,
+    initialStep,
+    revision,
+  ])
 
   return {
     view: view?.id === id ? view : null,
@@ -60,10 +74,15 @@ export function useSignInStatus(id: number | null): {
   }
 }
 
-function updateView(id: number, status: SignInStatus | null, previous: SignInView | null): SignInView {
-  const last = previous?.id === id ? previous : { status: null, authorization: null }
+function updateView(
+  id: number,
+  status: SignInStatus | null,
+  previous: SignInView | null,
+  initialStep: AuthlibStep | null,
+): SignInView {
+  const last = previous?.id === id ? previous : { status: null, authorization: null, authlibStep: initialStep }
   if (status === null) {
-    return { id, status: last.status, authorization: last.authorization, failed: true }
+    return { ...last, id, failed: true }
   }
   let authorization = last.authorization
   if (status.authorization !== null) {
@@ -72,5 +91,18 @@ function updateView(id: number, status: SignInStatus | null, previous: SignInVie
   if (!status.canCancel || status.verifying) {
     authorization = null
   }
-  return { id, status, authorization, failed: false }
+  return { id, status, authorization, authlibStep: nextAuthlibStep(status, last.authlibStep), failed: false }
+}
+
+function nextAuthlibStep(status: SignInStatus, current: AuthlibStep | null): AuthlibStep | null {
+  if (status.state === 'cancelled') {
+    return null
+  }
+  if (status.server !== null) {
+    return { kind: 'credentials', server: status.server }
+  }
+  if (status.profiles !== null) {
+    return { kind: 'profiles', server: current?.server ?? null }
+  }
+  return current
 }

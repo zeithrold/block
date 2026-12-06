@@ -23,7 +23,14 @@ function CopyField({ label, value }: { label: string, value: string }): ReactEle
     <div className="space-y-1.5">
       <label htmlFor={id} className="text-sm font-medium">{label}</label>
       <div className="flex gap-2">
-        <Input id={id} value={value} readOnly spellCheck={false} onFocus={event => event.currentTarget.select()} />
+        <Input
+          id={id}
+          value={value}
+          data-wizard-sensitive
+          readOnly
+          spellCheck={false}
+          onFocus={event => event.currentTarget.select()}
+        />
         <Button type="button" variant="outline" onClick={copyText}>
           <Copy aria-hidden="true" />
           {t(copy === 'copied' ? 'common.copied' : 'common.copy')}

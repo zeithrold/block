@@ -1,5 +1,5 @@
 import type { SignInRequest, SignInStatus } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
-import type { AuthorizationPrompt } from './use-sign-in-status'
+import type { AuthlibStep, AuthorizationPrompt } from './use-sign-in-status'
 import { useEffect, useRef, useState } from 'react'
 import { Service } from '../../../bindings/github.com/zeithrold/block/internal/desktop'
 import { useSignInStatus } from './use-sign-in-status'
@@ -7,13 +7,15 @@ import { useSignInStatus } from './use-sign-in-status'
 type Attempt = {
   status: SignInStatus
   authorization: AuthorizationPrompt | null
+  authlibStep: AuthlibStep | null
   readFailed: boolean
   refresh: () => void
   id: number | null
   request: SignInRequest | null
   busy: boolean
   actionFailed: boolean
-  start: (options: Partial<SignInRequest>) => void
+  start: (provider: string, options: Partial<SignInRequest>, initialStep?: AuthlibStep | null) => void
+  reset: () => void
   run: (operation: () => Promise<unknown>) => void
 }
 
@@ -29,24 +31,15 @@ const pendingSignIn: SignInStatus = {
   verifying: false,
 }
 
-export function useAccountAttempt(provider: string): Attempt {
+export function useAccountAttempt(): Attempt {
   const [id, setId] = useState<number | null>(null)
-  const [request, setRequest] = useState<SignInRequest | null>(null)
+  const [lastStart, setLastStart] = useState<{ request: SignInRequest, initialStep: AuthlibStep | null } | null>(null)
   const [action, setAction] = useState<'idle' | 'pending' | 'failed'>('idle')
   const workingRef = useRef(false)
-  const openRef = useRef(true)
-  const taskRef = useRef<number | null>(null)
-  const { view, refresh } = useSignInStatus(id)
-
-  useEffect(() => {
-    openRef.current = true
-    return () => {
-      openRef.current = false
-      if (taskRef.current !== null) {
-        void Service.CancelSignIn(taskRef.current).catch(() => {})
-      }
-    }
-  }, [])
+  const lifetimeRef = useAttemptLifetime()
+  const currentStep = lastStart?.initialStep ?? null
+  const { view, refresh } = useSignInStatus(id, currentStep)
+  const current = view ?? { status: null, authorization: null, authlibStep: currentStep, failed: false }
 
   const run = (operation: () => Promise<unknown>) => {
     if (workingRef.current) {
@@ -56,7 +49,7 @@ export function useAccountAttempt(provider: string): Attempt {
     setAction('pending')
     const complete = (result: 'idle' | 'failed') => {
       workingRef.current = false
-      if (openRef.current) {
+      if (lifetimeRef.current.open) {
         setAction(result)
         refresh()
       }
@@ -64,31 +57,55 @@ export function useAccountAttempt(provider: string): Attempt {
     void operation().then(() => complete('idle'), () => complete('failed'))
   }
 
-  const start = (options: Partial<SignInRequest>) => {
-    const next = { deviceCode: false, server: '', name: '', ...options, provider }
+  const reset = () => {
+    setId(null)
+    setLastStart(null)
+    setAction('idle')
+    lifetimeRef.current.id = null
+  }
+
+  const start = (provider: string, options: Partial<SignInRequest>, initialStep: AuthlibStep | null = null) => {
+    const request = { deviceCode: false, server: '', name: '', ...options, provider }
     run(async () => {
-      setRequest(next)
+      setLastStart({ request, initialStep })
       setId(null)
-      const nextId = await Service.StartSignIn(next)
-      if (!openRef.current) {
+      const nextId = await Service.StartSignIn(request)
+      if (!lifetimeRef.current.open) {
         await Service.CancelSignIn(nextId)
         return
       }
-      taskRef.current = nextId
+      lifetimeRef.current.id = nextId
       setId(nextId)
     })
   }
 
   return {
     id,
-    request,
+    request: lastStart?.request ?? null,
     busy: action === 'pending',
     actionFailed: action === 'failed',
-    status: view?.status ?? pendingSignIn,
-    authorization: view?.authorization ?? null,
-    readFailed: view?.failed === true,
+    status: current.status ?? pendingSignIn,
+    authorization: current.authorization,
+    authlibStep: current.authlibStep,
+    readFailed: current.failed,
     refresh,
     run,
+    reset,
     start,
   }
+}
+
+function useAttemptLifetime() {
+  const lifetimeRef = useRef<{ open: boolean, id: number | null }>({ open: true, id: null })
+  useEffect(() => {
+    const lifetime = lifetimeRef.current
+    lifetime.open = true
+    return () => {
+      lifetime.open = false
+      if (lifetime.id !== null) {
+        void Service.CancelSignIn(lifetime.id).catch(() => {})
+      }
+    }
+  }, [])
+  return lifetimeRef
 }

@@ -4,7 +4,6 @@ import { Window } from '@wailsio/runtime'
 import { Minus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import './app-bar.css'
 
 const log = getLogger([
   'block',
@@ -13,16 +12,24 @@ const log = getLogger([
 ])
 
 type AppBarProps = {
-  leading?: ReactNode
+  leading: ReactNode
 }
 
 export function AppBar({ leading }: AppBarProps): ReactElement {
   const { t } = useTranslation()
 
   return (
-    <header className="app-bar">
-      <div className="app-bar-leading">{leading}</div>
-      <div className="app-bar-controls">
+    <header
+      className="relative grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2
+        bg-background px-4 text-foreground select-none [--wails-draggable:drag]
+        after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-border"
+    >
+      <div className="flex max-w-full gap-2 justify-self-start overflow-x-auto
+        [--wails-draggable:no-drag] [scrollbar-width:none]"
+      >
+        {leading}
+      </div>
+      <div className="flex gap-2 justify-self-end text-muted-foreground [--wails-draggable:no-drag]">
         <Button
           type="button"
           variant="ghost"
