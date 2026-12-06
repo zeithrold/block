@@ -30,6 +30,20 @@ func (m Manifest) JavaMajor() int {
 	return 0
 }
 
+func (m Manifest) vanillaReleaseID() string {
+	if m.Type != "release" {
+		return ""
+	}
+	if m.Block == nil {
+		return m.ID
+	}
+	if m.Block.ModLoader != "" && m.Block.ModLoader != "none" || m.Block.OptiFine != "" ||
+		m.Block.OptiFineMod != "" || m.Block.Modpack != nil {
+		return ""
+	}
+	return m.Block.Minecraft
+}
+
 type Candidate struct {
 	ID      string
 	Type    string
@@ -164,7 +178,7 @@ func resolveVersion(root *os.Root, id string) (version, error) {
 	}
 
 	baseID := chain[len(chain)-1].ID
-	v := version{id: id, clientJarID: baseID, baseID: baseID}
+	v := version{id: id, clientJarID: baseID, baseID: baseID, manifest: Manifest{ID: baseID}}
 	for i := len(chain) - 1; i >= 0; i-- {
 		m := chain[i]
 		switch {

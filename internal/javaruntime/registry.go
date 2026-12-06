@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -175,6 +176,11 @@ func (r Registry) Select(ctx context.Context, requested string, major int) (Runt
 		} else if rt.compatible(major) == nil {
 			matches = append(matches, rt)
 		}
+	}
+	// On Apple silicon prefer native Java for automatic selection. A named
+	// runtime or configured default can explicitly choose Intel Java.
+	if slices.ContainsFunc(matches, func(rt Runtime) bool { return rt.Arch == runtime.GOARCH }) {
+		matches = slices.DeleteFunc(matches, func(rt Runtime) bool { return rt.Arch != runtime.GOARCH })
 	}
 	if len(matches) == 1 {
 		return matches[0], nil

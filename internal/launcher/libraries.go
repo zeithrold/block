@@ -11,6 +11,40 @@ import (
 	"strings"
 )
 
+// InstallLibraries returns the host's library candidates for this manifest.
+// The launcher applies the same native recipes when it constructs a classpath.
+func (m Manifest) InstallLibraries() ([]Library, error) {
+	libraries, _, err := m.runtimeLibraries(runtime.GOOS, runtime.GOARCH, host(hostJava()))
+	if err == nil && runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
+		// Make both Java architectures available to the same installation.
+		intel, _, err := m.macOSLibraries("amd64")
+		return append(libraries, intel...), err
+	}
+	return libraries, err
+}
+
+func (m Manifest) runtimeLibraries(goos, arch string, target platform) (libraries, replacements []Library, err error) {
+	if goos == "darwin" {
+		return m.macOSLibraries(arch)
+	}
+	if arch != "arm64" || m.Type != "release" {
+		return m.Libraries, nil, nil
+	}
+	switch goos {
+	case "linux":
+		recipes, err := loadLinuxARM64Recipes()
+		if err != nil {
+			return nil, nil, fmt.Errorf("read built-in Linux ARM64 library recipes: %w", err)
+		}
+		return recipes.apply(m.Libraries, target)
+	case "windows":
+		if m.windowsARM64CommunityRecipe() {
+			return m.windowsARM64Libraries()
+		}
+	}
+	return m.Libraries, nil, nil
+}
+
 type Library struct {
 	Name      string `json:"name"`
 	URL       string `json:"url,omitempty"`
@@ -37,18 +71,25 @@ type nativeArchive struct {
 func (p *Plan) libraries(root *os.Root, libraries []Library, platform platform, client string) (string, error) {
 	var paths []string
 	seen := make(map[string]bool)
-	selected := make(map[string]bool)
+	type selection struct {
+		name         string
+		main, native bool
+	}
+	selected := make(map[string]selection)
 	for _, lib := range libraries {
 		ok, err := allowed(lib.Rules, platform)
 		if err != nil {
 			return "", fmt.Errorf("library %s: %w", lib.Name, err)
 		}
 		key := libraryKey(lib.Name)
-		if !ok || selected[key] {
+		pick := selected[key]
+		if !ok || pick.name != "" && pick.name != lib.Name {
 			continue
 		}
-		selected[key] = true
-		if lib.HasMainArtifact() {
+		pick.name = lib.Name
+		// Earlier LWJGL manifests list the Java JAR and native archive in
+		// separate records with identical coordinates.
+		if !pick.main && lib.HasMainArtifact() {
 			entry := Artifact{}
 			if lib.Downloads.Artifact != nil {
 				entry = *lib.Downloads.Artifact
@@ -61,8 +102,9 @@ func (p *Plan) libraries(root *os.Root, libraries []Library, platform platform, 
 				paths = append(paths, filepath.Join(p.workspace.root, relative))
 				seen[relative] = true
 			}
+			pick.main = true
 		}
-		if native := lib.Natives[platform.name]; native != "" {
+		if native := lib.Natives[platform.name]; native != "" && !pick.native {
 			native = strings.ReplaceAll(native, "${arch}", platform.bits)
 			entry := lib.Downloads.Classifiers[native]
 			relative, err := p.libraryPath(root, lib.Name, native, entry)
@@ -70,7 +112,9 @@ func (p *Plan) libraries(root *os.Root, libraries []Library, platform platform, 
 				return "", err
 			}
 			p.natives = append(p.natives, nativeArchive{Path: relative, Exclude: lib.Extract.Exclude})
+			pick.native = true
 		}
+		selected[key] = pick
 	}
 	paths = append(paths, filepath.Join(p.workspace.root, client))
 	return strings.Join(paths, string(os.PathListSeparator)), nil

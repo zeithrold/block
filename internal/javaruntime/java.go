@@ -86,10 +86,10 @@ func (r Runtime) compatible(major int) error {
 	if major != 0 && r.Major != major {
 		return fmt.Errorf("runtime %q is Java %d. This Minecraft version requires Java %d", r.Name, r.Major, major)
 	}
-	if r.Arch != runtime.GOARCH {
-		return fmt.Errorf("runtime %q is %s. This Block build requires %s Java", r.Name, r.Arch, runtime.GOARCH)
+	if r.Arch == runtime.GOARCH || (runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" && r.Arch == "amd64") {
+		return nil
 	}
-	return nil
+	return fmt.Errorf("runtime %q is %s. This Block build requires %s Java", r.Name, r.Arch, runtime.GOARCH)
 }
 
 func executablePath(path string) (string, error) {

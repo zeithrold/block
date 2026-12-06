@@ -1,0 +1,160 @@
+{
+  "legacyJava": {
+    "lwjgl": {
+      "name": "org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209",
+      "downloads": {
+        "artifact": {
+          "path": "org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209.jar",
+          "sha1": "697517568c68e78ae0b4544145af031c81082dfe",
+          "size": 1047168,
+          "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209.jar"
+        }
+      }
+    },
+    "lwjgl_util": {
+      "name": "org.lwjgl.lwjgl:lwjgl_util:2.9.4-nightly-20150209",
+      "downloads": {
+        "artifact": {
+          "path": "org/lwjgl/lwjgl/lwjgl_util/2.9.4-nightly-20150209/lwjgl_util-2.9.4-nightly-20150209.jar",
+          "sha1": "d51a7c040a721d13efdfbd34f8b257b2df882ad0",
+          "size": 173887,
+          "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/lwjgl_util/2.9.4-nightly-20150209/lwjgl_util-2.9.4-nightly-20150209.jar"
+        }
+      }
+    }
+  },
+  "legacyNative": {
+    "path": "dev/block/macos-arm64/lwjgl2/2.9.4-mmachina.2/lwjgl-platform-natives-osx-arm64.jar",
+    "url": "https://github.com/MinecraftMachina/lwjgl/releases/download/2.9.4-20150209-mmachina.2/lwjgl-platform-2.9.4-nightly-20150209-natives-osx.jar",
+    "sha1": "eff546c0b319d6ffc7a835652124c18089c67f36",
+    "size": 488316
+  },
+  "modern": {
+    "lwjgl": {
+      "jar": {
+        "path": "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar",
+        "sha1": "ae58664f88e18a9bb2c77b063833ca7aaec484cb",
+        "size": 724243,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar"
+      },
+      "native": {
+        "path": "org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-macos-arm64.jar",
+        "sha1": "71d0d5e469c9c95351eb949064497e3391616ac9",
+        "size": 42693,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-macos-arm64.jar"
+      }
+    },
+    "lwjgl-jemalloc": {
+      "jar": {
+        "path": "org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1.jar",
+        "sha1": "a817bcf213db49f710603677457567c37d53e103",
+        "size": 36601,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1.jar"
+      },
+      "native": {
+        "path": "org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-macos-arm64.jar",
+        "sha1": "e577b87d8ad2ade361aaea2fcf226c660b15dee8",
+        "size": 103475,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-macos-arm64.jar"
+      }
+    },
+    "lwjgl-openal": {
+      "jar": {
+        "path": "org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1.jar",
+        "sha1": "2623a6b8ae1dfcd880738656a9f0243d2e6840bd",
+        "size": 88237,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1.jar"
+      },
+      "native": {
+        "path": "org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-macos-arm64.jar",
+        "sha1": "23d55e7490b57495320f6c9e1936d78fd72c4ef8",
+        "size": 346125,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-macos-arm64.jar"
+      }
+    },
+    "lwjgl-opengl": {
+      "jar": {
+        "path": "org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1.jar",
+        "sha1": "831a5533a21a5f4f81bbc51bb13e9899319b5411",
+        "size": 921563,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1.jar"
+      },
+      "native": {
+        "path": "org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-macos-arm64.jar",
+        "sha1": "eafe34b871d966292e8db0f1f3d6b8b110d4e91d",
+        "size": 41665,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-macos-arm64.jar"
+      }
+    },
+    "lwjgl-glfw": {
+      "jar": {
+        "path": "org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1.jar",
+        "sha1": "cbac1b8d30cb4795149c1ef540f912671a8616d0",
+        "size": 128801,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1.jar"
+      },
+      "native": {
+        "path": "org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-macos-arm64.jar",
+        "sha1": "cac0d3f712a3da7641fa174735a5f315de7ffe0a",
+        "size": 129077,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-macos-arm64.jar"
+      }
+    },
+    "lwjgl-stb": {
+      "jar": {
+        "path": "org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar",
+        "sha1": "b119297cf8ed01f247abe8685857f8e7fcf5980f",
+        "size": 112380,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar"
+      },
+      "native": {
+        "path": "org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-macos-arm64.jar",
+        "sha1": "fcf073ed911752abdca5f0b00a53cfdf17ff8e8b",
+        "size": 178408,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-macos-arm64.jar"
+      }
+    },
+    "lwjgl-tinyfd": {
+      "jar": {
+        "path": "org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1.jar",
+        "sha1": "0ff1914111ef2e3e0110ef2dabc8d8cdaad82347",
+        "size": 6767,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1.jar"
+      },
+      "native": {
+        "path": "org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-macos-arm64.jar",
+        "sha1": "972ecc17bad3571e81162153077b4d47b7b9eaa9",
+        "size": 41380,
+        "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-macos-arm64.jar"
+      }
+    }
+  },
+  "bridge": {
+    "name": "org.glavo.hmcl.mmachina:java-objc-bridge:1.1.0-mmachina.1",
+    "downloads": {
+      "artifact": {
+        "path": "org/glavo/hmcl/mmachina/java-objc-bridge/1.1.0-mmachina.1/java-objc-bridge-1.1.0-mmachina.1.jar",
+        "url": "https://repo.maven.apache.org/maven2/org/glavo/hmcl/mmachina/java-objc-bridge/1.1.0-mmachina.1/java-objc-bridge-1.1.0-mmachina.1.jar",
+        "sha1": "369a83621e3c65496348491e533cb97fe5f2f37d",
+        "size": 91947
+      }
+    }
+  },
+  "narrator": {
+    "name": "com.mojang:text2speech:1.11.3",
+    "downloads": {
+      "artifact": {
+        "path": "com/mojang/text2speech/1.11.3/text2speech-1.11.3.jar",
+        "url": "https://libraries.minecraft.net/com/mojang/text2speech/1.11.3/text2speech-1.11.3.jar",
+        "sha1": "f378f889797edd7df8d32272c06ca80a1b6b0f58",
+        "size": 13164
+      }
+    }
+  },
+  "glfw": {
+    "path": "dev/block/macos-arm64/glfw/ff298e93836def6e07d420c36797c11df6e81358/libglfw.dylib",
+    "url": "https://raw.githubusercontent.com/GameParrot/minecraft-mac-window-fix/13196ac37afd0912274a4439f55f21e94b56c700/libglfw.dylib",
+    "sha1": "ff298e93836def6e07d420c36797c11df6e81358",
+    "size": 617904
+  }
+}

@@ -25,6 +25,26 @@ type download struct {
 	launcher.Artifact
 }
 
+// PrepareLaunchLibraries fills the missing files referenced by Block's
+// platform recipes using the same download lock as game creation.
+func (c Catalog) PrepareLaunchLibraries(ctx context.Context, workspace launcher.Workspace, plan launcher.Plan) error {
+	files := plan.MissingARM64Libraries()
+	if len(files) == 0 {
+		return nil
+	}
+	return withInstallRoot(ctx, workspace, func(root *os.Root) error {
+		return c.downloadARM64Libraries(ctx, root, files)
+	})
+}
+
+func (c Catalog) downloadARM64Libraries(ctx context.Context, root *os.Root, artifacts []launcher.Artifact) error {
+	files := make([]download, 0, len(artifacts))
+	for _, artifact := range artifacts {
+		files = append(files, download{local: artifact.Path, Artifact: artifact})
+	}
+	return c.downloadAll(ctx, root, files)
+}
+
 func checkBytes(data []byte, expected launcher.Artifact) error {
 	return checkDigest(bytes.NewReader(data), expected)
 }

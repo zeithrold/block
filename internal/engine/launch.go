@@ -55,6 +55,14 @@ func (e *Engine) StartLaunch(ctx context.Context, request LaunchRequest, output 
 func (e *Engine) launch(run taskRun, request LaunchRequest, output LaunchOutput) error {
 	plan, err := require(run, "Plan launch", "", func(dependency taskRun) (launcher.Plan, error) {
 		dependency.report("Planning launch")
+		plan, err := e.workspace.Plan(dependency.ctx, request.Version, request.Java)
+		if err != nil || len(plan.MissingARM64Libraries()) == 0 {
+			return plan, err
+		}
+		dependency.report("Preparing platform compatibility libraries")
+		if err := e.catalog.PrepareLaunchLibraries(dependency.ctx, e.workspace, plan); err != nil {
+			return launcher.Plan{}, err
+		}
 		return e.workspace.Plan(dependency.ctx, request.Version, request.Java)
 	})
 	if err != nil {

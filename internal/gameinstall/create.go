@@ -215,7 +215,20 @@ func (c Catalog) publish(ctx context.Context, root *os.Root, plan CreatePlan, ba
 	if err != nil {
 		return err
 	}
-	if err := plan.workspace.CheckCreated(result, game, plan.java); err != nil {
+	check, err := plan.workspace.PlanCreated(result, game, plan.java)
+	if err != nil {
+		return fmt.Errorf("check prepared game: %w", err)
+	}
+	if missing := check.MissingARM64Libraries(); len(missing) > 0 {
+		if err := c.downloadARM64Libraries(ctx, root, missing); err != nil {
+			return err
+		}
+		check, err = plan.workspace.PlanCreated(result, game, plan.java)
+		if err != nil {
+			return fmt.Errorf("check prepared game: %w", err)
+		}
+	}
+	if err := check.Validate(); err != nil {
 		return fmt.Errorf("check prepared game: %w", err)
 	}
 	data, err := json.MarshalIndent(result, "", "  ")
@@ -269,11 +282,15 @@ func (c Catalog) installBase(ctx context.Context, root *os.Root, m launcher.Mani
 		}
 		files = append(files, download{local: filepath.Join("assets", "log_configs", log.ID), Artifact: log})
 	}
-	libraries, err := libraryDownloads(m.Libraries, mojangMaven)
+	libraries, err := m.InstallLibraries()
 	if err != nil {
 		return "", err
 	}
-	files = append(files, libraries...)
+	libraryFiles, err := libraryDownloads(libraries, mojangMaven)
+	if err != nil {
+		return "", err
+	}
+	files = append(files, libraryFiles...)
 	if m.AssetIndex.ID != "" {
 		assets, err := c.assets(ctx, root, m.AssetIndex)
 		if err != nil {
