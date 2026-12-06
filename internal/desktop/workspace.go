@@ -11,18 +11,7 @@ import (
 	"github.com/zeithrold/block/internal/userdata"
 )
 
-func WorkspaceFromExecutable() (string, error) {
-	path, err := os.Executable()
-	if err != nil {
-		return "", fmt.Errorf("find Block executable: %w", err)
-	}
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		path = resolved
-	}
-	return workspaceForExecutable(path)
-}
-
-func workspaceForExecutable(path string) (string, error) {
+func WorkspaceForExecutable(path string) (string, error) {
 	dir := filepath.Dir(path)
 	if !systemInstallDirectory(dir) && checkDirectoryWritable(dir) == nil {
 		return dir, nil

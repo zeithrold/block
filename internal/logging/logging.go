@@ -1,7 +1,9 @@
 package logging
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -14,9 +16,9 @@ func NewCLI(stderr io.Writer) *slog.Logger {
 	return slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: logLevel(slog.LevelWarn)}))
 }
 
-// OpenDesktop opens the launcher log in the user's data directory. The caller
-// closes it after Wails and the engine have shut down.
-func OpenDesktop(stderr io.Writer) (app, wails *slog.Logger, closeLog func() error) {
+// OpenDesktop opens the installation's log in the user's data directory.
+// The caller closes it after Wails and the engine have shut down.
+func OpenDesktop(installation string, stderr io.Writer) (app, wails *slog.Logger, closeLog func() error) {
 	dataDir, err := userdata.Dir()
 	if err == nil && !filepath.IsAbs(dataDir) {
 		err = errors.New("user data directory must be absolute")
@@ -27,8 +29,10 @@ func OpenDesktop(stderr io.Writer) (app, wails *slog.Logger, closeLog func() err
 	}
 	var file *os.File
 	if err == nil {
-		// #nosec G304 -- The launcher writes to a fixed filename in its user data directory.
-		file, err = os.OpenFile(filepath.Join(dir, "block.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		digest := sha256.Sum256([]byte(filepath.Clean(installation)))
+		name := fmt.Sprintf("block-%x.jsonl", digest[:8])
+		// #nosec G304 -- The filename contains only a fixed prefix and the hex digest.
+		file, err = os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	}
 
 	writer := stderr
@@ -38,9 +42,10 @@ func OpenDesktop(stderr io.Writer) (app, wails *slog.Logger, closeLog func() err
 		closeLog = file.Close
 	}
 
-	app = slog.New(slog.NewJSONHandler(writer, &slog.HandlerOptions{Level: logLevel(slog.LevelInfo)}))
+	pid := os.Getpid()
+	app = slog.New(slog.NewJSONHandler(writer, &slog.HandlerOptions{Level: logLevel(slog.LevelInfo)})).With("pid", pid)
 	// Wails debug records can contain binding arguments and return values.
-	wails = slog.New(slog.NewJSONHandler(writer, &slog.HandlerOptions{Level: slog.LevelWarn})).With("component", "wails")
+	wails = slog.New(slog.NewJSONHandler(writer, &slog.HandlerOptions{Level: slog.LevelWarn})).With("pid", pid, "component", "wails")
 	if err != nil {
 		slog.New(slog.NewTextHandler(stderr, nil)).Warn("Could not open the Block log", "error", err)
 	}

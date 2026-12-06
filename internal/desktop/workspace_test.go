@@ -23,7 +23,7 @@ func TestExecutableWorkspace(t *testing.T) {
 
 	assertWorkspace := func(executable, want string) {
 		t.Helper()
-		got, err := workspaceForExecutable(executable)
+		got, err := WorkspaceForExecutable(executable)
 		if err != nil || got != want {
 			t.Fatalf("workspace = %q, %v; want %q", got, err, want)
 		}

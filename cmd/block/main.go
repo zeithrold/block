@@ -25,13 +25,13 @@ func main() {
 }
 
 func run() error {
-	workspace, err := startupWorkspace()
+	workspace, installation, err := startupPaths()
 	if err != nil {
 		return err
 	}
-	logger, wailsLogger, closeLog := logging.OpenDesktop(os.Stderr)
+	logger, wailsLogger, closeLog := logging.OpenDesktop(installation, os.Stderr)
 	desktopLogger := logger.With("component", "desktop")
-	desktopLogger.Info("Starting Block")
+	desktopLogger.Info("Starting Block", "installation", installation)
 	if err = runDesktop(workspace, logger, wailsLogger); err != nil {
 		desktopLogger.Error("Could not run Block")
 	}
