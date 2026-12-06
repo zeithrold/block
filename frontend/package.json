@@ -6,14 +6,21 @@
   "scripts": {
     "dev": "vite",
     "lint": "eslint . --max-warnings 0",
-    "build": "tsc --noEmit && vite build"
+    "build": "vite build && tsc --noEmit"
   },
   "dependencies": {
     "@logtape/logtape": "2.4.3",
-    "@wailsio/runtime": "3.1.0"
+    "@tanstack/react-router": "1.170.46",
+    "@wailsio/runtime": "3.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@tanstack/router-plugin": "1.170.0",
     "@types/node": "24.12.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "@ztd-me/eslint": "0.1.5",
     "eslint": "10.11.0",
     "typescript": "6.0.3",

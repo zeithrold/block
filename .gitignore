@@ -6,3 +6,4 @@
 /frontend/bindings/
 /frontend/dist/
 /frontend/node_modules/
+/frontend/src/routeTree.gen.ts
