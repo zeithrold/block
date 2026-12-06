@@ -73,6 +73,9 @@ func runDesktop(workspace string, logger, wailsLogger *slog.Logger) error {
 		ShouldQuit: canQuit,
 		OnShutdown: stop,
 	})
+	if err := requireSupportedWebView(app); err != nil {
+		return err
+	}
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "Block",
 		URL:       "/",

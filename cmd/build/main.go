@@ -35,7 +35,7 @@ const (
 	module      = "github.com/zeithrold/block"
 	desktopDir  = "cmd/block"
 	iconPath    = desktopDir + "/assets/appicon.png"
-	macOSMinVer = "13.0"
+	macOSMinVer = "13.3"
 )
 
 var (
