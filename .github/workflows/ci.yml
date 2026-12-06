@@ -32,7 +32,7 @@ jobs:
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
   test:
-    name: Test and build (${{ matrix.os }})
+    name: Test Go (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -55,22 +55,6 @@ jobs:
       - run: go test ./...
       - if: runner.os == 'Linux'
         run: go test -race ./...
-      - name: Build CLI
-        shell: bash
-        env:
-          CGO_ENABLED: '0'
-        run: |
-          mkdir -p dist
-          name=block-cli
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            name=block-cli.exe
-          fi
-          go build -trimpath -o "dist/$name" ./cmd/block-cli
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: block-cli-${{ runner.os }}-${{ runner.arch }}
-          path: dist/
-          if-no-files-found: error
 
   desktop:
     name: Build desktop (${{ matrix.os }} ${{ matrix.arch }})
@@ -129,6 +113,23 @@ jobs:
       - name: Lint frontend
         if: matrix.os == 'linux' && matrix.arch == 'amd64'
         run: pnpm --dir frontend lint
+      - name: Install macOS disk image tools
+        if: runner.os == 'macOS'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmg-tools"
+          "$RUNNER_TEMP/dmg-tools/bin/python" -m pip install dmgbuild==2.0.0
+          printf '%s\n' "$RUNNER_TEMP/dmg-tools/bin" >> "$GITHUB_PATH"
+      - name: Verify release build credentials
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+        run: |
+          if [[ -z "$MICROSOFT_CLIENT_ID" || -z "$CURSEFORGE_API_KEY" ]]; then
+            echo "MICROSOFT_CLIENT_ID and CURSEFORGE_API_KEY are required for a release build" >&2
+            exit 1
+          fi
       - name: Build desktop packages
         env:
           BLOCK_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0-dev' }}
@@ -141,6 +142,13 @@ jobs:
           path: |
             dist/desktop/block-*.zip
             dist/desktop/block-*.tar.gz
+          archive: false
+          if-no-files-found: error
+      - name: Upload macOS DMG
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: dist/desktop/block-macos-universal.dmg
           archive: false
           if-no-files-found: error
       - name: Upload DEB
@@ -173,7 +181,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Build and publish release archives
+    name: Publish desktop release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [lint, test, desktop]
     runs-on: ubuntu-latest
@@ -182,57 +190,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@v7.1.0
-        with:
-          go-version-file: go.mod
       - uses: actions/download-artifact@v8.0.2
         with:
           pattern: "block-@(macos|windows|linux)-*"
           path: ${{ runner.temp }}/block-release
           merge-multiple: true
           skip-decompress: true
-      - name: Build release archives
+      - name: Verify desktop packages and generate checksums
         shell: bash
-        env:
-          CGO_ENABLED: '0'
-          MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
-          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         run: |
-          client_id_pattern='^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$'
-          api_key_pattern='^[-a-zA-Z0-9$./_+=]+$'
-          if [[ ! "$MICROSOFT_CLIENT_ID" =~ $client_id_pattern ]]; then
-            echo "MICROSOFT_CLIENT_ID must be a UUID" >&2
-            exit 1
-          fi
-          if [[ ! "$CURSEFORGE_API_KEY" =~ $api_key_pattern ]]; then
-            echo "CURSEFORGE_API_KEY must be set and contain only API key characters" >&2
-            exit 1
-          fi
-
-          link_pkg=github.com/zeithrold/block/internal/buildconfig
-          ldflags="-X ${link_pkg}.MicrosoftClientID=$MICROSOFT_CLIENT_ID -X ${link_pkg}.CurseForgeAPIKey=$CURSEFORGE_API_KEY"
           archives="$RUNNER_TEMP/block-release"
-          mkdir -p "$archives"
-          for os in linux darwin windows; do
-            for arch in amd64 arm64; do
-              target="block-cli_${GITHUB_REF_NAME#v}_${os}_${arch}"
-              staging="$(mktemp -d "$RUNNER_TEMP/block-cli.XXXXXX")"
-              name=block-cli
-              if [[ "$os" == windows ]]; then name=block-cli.exe; fi
-              GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "$ldflags" -o "$staging/$name" ./cmd/block-cli
-              if [[ "$os" == windows ]]; then
-                zip -q -j "$archives/$target.zip" "$staging/$name" README.md
-              else
-                tar -czf "$archives/$target.tar.gz" -C "$staging" "$name" -C "$GITHUB_WORKSPACE" README.md
-              fi
-            done
-          done
-          for desktop in block-macos-universal.zip block-windows-{amd64,arm64}.zip block-linux-{amd64,arm64}.{tar.gz,deb,rpm,pkg.tar.zst,appimage}; do
+          for desktop in block-macos-universal.{dmg,zip} block-windows-{amd64,arm64}.zip block-linux-{amd64,arm64}.{tar.gz,deb,rpm,pkg.tar.zst,appimage}; do
             test -s "$archives/$desktop"
           done
-          (cd "$archives" && sha256sum -- *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst *.appimage > SHA256SUMS)
+          (cd "$archives" && sha256sum -- *.dmg *.tar.gz *.zip *.deb *.rpm *.pkg.tar.zst *.appimage > SHA256SUMS)
       - name: Publish GitHub Release
         shell: bash
         env:

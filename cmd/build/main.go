@@ -6,9 +6,9 @@
 //  2. Compile cmd/block with the production tag to embed the frontend. Release
 //     jobs can also inject the Microsoft client ID and CurseForge key at link time.
 //  3. Package the executable for the target OS. macOS merges both slices into a
-//     signed Universal app in a ZIP. Windows links the icon and manifest into
-//     Block.exe and zips it. Linux reuses one executable for the tarball,
-//     distribution packages and AppImage.
+//     signed Universal app and packages it as a ZIP and a drag-to-install image.
+//     Windows links the icon and manifest into Block.exe and zips it. Linux
+//     reuses one executable for the tarball, distribution packages and AppImage.
 //  4. Move finished packages from staging to the output directory. CI then
 //     uploads each package as its own artifact.
 //
@@ -115,7 +115,9 @@ func run(ctx context.Context, args []string) error {
 	build := desktopBuild{ctx: ctx, targetOS: targetOS, arch: arch, stage: stage, ldflags: ldflags}
 	switch targetOS {
 	case "darwin":
-		err = build.macOS(archive)
+		const imageName = "block-macos-universal.dmg"
+		names = append(names, imageName)
+		err = build.macOS(archive, filepath.Join(stage, imageName))
 	case "windows":
 		err = build.windows(archive)
 	case "linux":
@@ -190,8 +192,15 @@ func (b desktopBuild) buildExecutable(arch, output string, options ...string) er
 	return fmt.Errorf("%s does not contain a Go build for %s", output, arch)
 }
 
-func (b desktopBuild) macOS(archive string) error {
+func (b desktopBuild) macOS(archive, image string) error {
+	if _, err := exec.LookPath("dmgbuild"); err != nil {
+		return fmt.Errorf("install dmgbuild and add it to PATH for macOS packaging: %w", err)
+	}
 	bundle := filepath.Join(b.stage, "Block.app")
+	dmgSettings := filepath.Join(b.stage, "dmg-settings.json")
+	if err := writeDMGSettings(dmgSettings, bundle); err != nil {
+		return err
+	}
 	contents := filepath.Join(bundle, "Contents")
 	binDir := filepath.Join(contents, "MacOS")
 	resources := filepath.Join(contents, "Resources")
@@ -222,6 +231,8 @@ func (b desktopBuild) macOS(archive string) error {
 		{"lipo", binary, "-verify_arch", "arm64"},
 		{"codesign", "--force", "--sign", "-", bundle},
 		{"codesign", "--verify", "--strict", bundle},
+		{"dmgbuild", "-s", dmgSettings, "Block", image},
+		{"hdiutil", "verify", image},
 		{"ditto", "-c", "-k", "--keepParent", bundle, archive},
 	} {
 		if err := execute(b.ctx, nil, command[0], command[1:]...); err != nil {
@@ -229,6 +240,30 @@ func (b desktopBuild) macOS(archive string) error {
 		}
 	}
 	return nil
+}
+
+func writeDMGSettings(path, bundle string) error {
+	// Match the glass panels and arrow in the 600 × 360 pt Finder background.
+	// Let Finder handle file extensions to avoid changing the bundle's FinderInfo.
+	settings, err := json.Marshal(map[string]any{
+		"title":      "Block",
+		"background": "cmd/build/macos/background.tiff",
+		"format":     "ULFO",
+		"icon-size":  112,
+		"text-size":  13,
+		"window": map[string]map[string]int{
+			"position": {"x": 120, "y": 120},
+			"size":     {"width": 600, "height": 360},
+		},
+		"contents": []map[string]any{
+			{"type": "file", "path": bundle, "x": 165, "y": 164},
+			{"type": "link", "path": "/Applications", "x": 435, "y": 164},
+		},
+	})
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, settings, 0o600) // #nosec G703 -- The caller supplies a fixed filename in the build staging directory.
 }
 
 func (b desktopBuild) windows(archive string) error {
