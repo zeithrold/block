@@ -1,10 +1,14 @@
 import type { SignInServer } from '@bindings/desktop'
 import type { ReactElement } from 'react'
-import { useId } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { WizardActions } from '@/components/wizard'
+import { AuthlibServerField } from './authlib-server-field'
 
 export function AccountField({ provider, value, onSubmit, busy }: {
   provider: 'offline' | 'authlib'
@@ -19,7 +23,6 @@ export function AccountField({ provider, value, onSubmit, busy }: {
   return (
     <form
       id={`${id}-form`}
-      className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
         const input = new FormData(event.currentTarget).get('value')
@@ -28,27 +31,28 @@ export function AccountField({ provider, value, onSubmit, busy }: {
         }
       }}
     >
-      <div className="space-y-1.5">
-        <label htmlFor={id} className="text-sm font-medium">
-          {t(offline ? 'account.offline.name' : 'account.authlib.server')}
-        </label>
-        <Input
-          id={id}
-          name="value"
-          defaultValue={value}
-          placeholder={offline ? undefined : 'https://skin.example.net/api/yggdrasil/'}
-          pattern={offline ? '[A-Za-z0-9_]{1,16}' : undefined}
-          maxLength={offline ? 16 : 2048}
-          aria-describedby={offline ? `${id}-hint` : undefined}
-          spellCheck={false}
-          autoCapitalize="none"
-          disabled={busy}
-          required
-        />
+      <FieldGroup>
         {offline
-          ? <p id={`${id}-hint`} className="text-xs text-muted-foreground">{t('account.offline.hint')}</p>
-          : null}
-      </div>
+          ? (
+              <Field data-disabled={busy}>
+                <FieldLabel htmlFor={id}>{t('account.offline.name')}</FieldLabel>
+                <Input
+                  id={id}
+                  name="value"
+                  defaultValue={value}
+                  pattern="[A-Za-z0-9_]{1,16}"
+                  maxLength={16}
+                  aria-describedby={`${id}-hint`}
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  disabled={busy}
+                  required
+                />
+                <FieldDescription id={`${id}-hint`}>{t('account.offline.hint')}</FieldDescription>
+              </Field>
+            )
+          : <AuthlibServerField id={id} value={value} disabled={busy} />}
+      </FieldGroup>
       <SubmitAction form={`${id}-form`} busy={busy} label={t(offline ? 'account.offline.add' : 'common.continue')} />
     </form>
   )
@@ -65,7 +69,6 @@ export function AuthlibCredentials({ server, busy, onSubmit }: {
   return (
     <form
       id={`${id}-form`}
-      className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
         const form = event.currentTarget
@@ -81,37 +84,59 @@ export function AuthlibCredentials({ server, busy, onSubmit }: {
         }
       }}
     >
-      <div className="space-y-1.5">
-        <label htmlFor={`${id}-name`} className="text-sm font-medium">
-          {t('account.authlib.username', { name: server.name })}
-        </label>
-        <Input
-          id={`${id}-name`}
-          name="username"
-          autoComplete="username"
-          maxLength={254}
-          spellCheck={false}
-          autoCapitalize="none"
-          disabled={busy}
-          required
-        />
-      </div>
-      <div className="space-y-1.5">
-        <label htmlFor={`${id}-password`} className="text-sm font-medium">
-          {t('account.authlib.password', { name: server.name })}
-        </label>
-        <Input
-          id={`${id}-password`}
-          name="password"
-          type="password"
-          autoComplete="off"
-          maxLength={4096}
-          disabled={busy}
-          required
-        />
-      </div>
+      <FieldGroup>
+        <Field data-disabled={busy}>
+          <FieldLabel htmlFor={`${id}-name`}>{t('account.authlib.username', { name: server.name })}</FieldLabel>
+          <Input
+            id={`${id}-name`}
+            name="username"
+            autoComplete="username"
+            maxLength={254}
+            spellCheck={false}
+            autoCapitalize="none"
+            disabled={busy}
+            required
+          />
+        </Field>
+        <AuthlibPassword id={`${id}-password`} serverName={server.name} busy={busy} />
+      </FieldGroup>
       <SubmitAction form={`${id}-form`} busy={busy} label={t('account.authlib.signIn')} />
     </form>
+  )
+}
+
+function AuthlibPassword({ id, serverName, busy }: { id: string, serverName: string, busy: boolean }): ReactElement {
+  const { t } = useTranslation()
+  const [visible, setVisible] = useState(false)
+  const Icon = visible ? EyeOff : Eye
+  const label = t(visible ? 'account.authlib.hidePassword' : 'account.authlib.showPassword')
+  return (
+    <Field data-disabled={busy}>
+      <FieldLabel htmlFor={id}>{t('account.authlib.password', { name: serverName })}</FieldLabel>
+      <InputGroup>
+        <InputGroupInput
+          id={id}
+          name="password"
+          type={visible && !busy ? 'text' : 'password'}
+          autoComplete="off"
+          maxLength={4096}
+          data-wizard-sensitive
+          disabled={busy}
+          required
+        />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            size="icon-xs"
+            aria-label={label}
+            title={label}
+            disabled={busy}
+            onClick={() => { setVisible(value => !value) }}
+          >
+            <Icon aria-hidden="true" />
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
+    </Field>
   )
 }
 

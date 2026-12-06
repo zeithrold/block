@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Wizard, WizardActions } from '@/components/wizard'
 import { WizardStep } from '@/components/wizard-step'
 import { AccountField, AuthlibCredentials } from './account-forms'
+import { AuthlibProfiles, AuthlibRetry } from './authlib-steps'
 import { MicrosoftPrompt } from './microsoft-prompt'
 import { MicrosoftStart } from './microsoft-start'
 import { MicrosoftTrace } from './microsoft-trace'
@@ -109,7 +110,15 @@ function ProviderWizard({ provider, attempt, onBack, onFinish }: {
   const { t } = useTranslation()
   const { id, status, busy, authlibStep } = attempt
   if (status.state === 'succeeded') {
-    return <SignInSuccess provider={provider} account={status.account} avatar={status.avatar} onFinish={onFinish} />
+    return (
+      <SignInSuccess
+        provider={provider}
+        account={status.account}
+        avatar={status.avatar}
+        serverName={authlibStep?.server?.name}
+        onFinish={onFinish}
+      />
+    )
   }
 
   const activeId = roundIsOver(status.state) ? null : id
@@ -143,9 +152,12 @@ function providerHeading(
       ? { title: t('account.microsoft.browserTitle'), description: t('account.microsoft.browserInstructions') }
       : { title: t('account.microsoft.deviceTitle'), description: t('account.microsoft.deviceInstructions') }
   }
+  if (authlibStep !== null) {
+    return { title: authlibHeading(t, authlibStep), description: authlibStep.server?.url }
+  }
   return {
-    title: authlibStep === null ? t(`account.${provider}.title`) : authlibHeading(t, authlibStep),
-    description: authlibStep?.kind === 'credentials' ? authlibStep.server?.url : undefined,
+    title: t(`account.${provider}.title`),
+    description: provider === 'authlib' ? t('account.authlib.serverDescription') : undefined,
   }
 }
 
@@ -193,34 +205,6 @@ function authlibHeading(t: TFunction, step: AuthlibStep): string {
     : t('account.authlib.serverTitle', { name: step.server.name })
 }
 
-function AuthlibRetry({ attempt, step }: { attempt: AccountAttempt, step: AuthlibStep }): ReactElement {
-  const { t } = useTranslation()
-  const { busy, request, start, status } = attempt
-  if (busy) {
-    return <SignInBusy provider="authlib" state={status.state} verifying={false} />
-  }
-  return (
-    <>
-      <SignInFailure problem={status.problem === '' ? 'unknown' : status.problem} />
-      {request === null
-        ? null
-        : (
-            <WizardActions primary={(
-              <Button
-                type="button"
-                onClick={() => {
-                  start('authlib', { server: request.server }, { kind: 'credentials', server: step.server })
-                }}
-              >
-                {t('common.retry')}
-              </Button>
-            )}
-            />
-          )}
-    </>
-  )
-}
-
 function SignInStart({ provider, busy, problem, request, start }: {
   provider: 'authlib' | 'offline'
   busy: boolean
@@ -231,7 +215,7 @@ function SignInStart({ provider, busy, problem, request, start }: {
   const value = (provider === 'offline' ? request?.name : request?.server) ?? ''
   return (
     <>
-      {problem === '' ? null : <SignInFailure problem={problem} />}
+      {problem === '' ? null : <SignInFailure problem={problem} card={provider === 'authlib'} />}
       <AccountField
         provider={provider}
         busy={busy}
@@ -262,7 +246,7 @@ function SignInProgress(props: SignInProgressProps): ReactElement {
   return (
     <>
       <SignInStep {...props} />
-      {actionFailed || readFailed ? <SignInFailure problem="unknown" card={props.provider === 'microsoft'} /> : null}
+      {actionFailed || readFailed ? <SignInFailure problem="unknown" card={props.provider !== 'offline'} /> : null}
       {readFailed
         ? <WizardActions primary={<Button type="button" onClick={refresh}>{t('common.retry')}</Button>} />
         : null}
@@ -279,7 +263,7 @@ function SignInStep(props: SignInProgressProps): ReactElement {
   if (server !== null) {
     return (
       <AuthlibCredentials
-        key={requestId}
+        key={`${id}:${requestId}`}
         server={server}
         busy={busy}
         onSubmit={(username, password) => {
@@ -289,13 +273,16 @@ function SignInStep(props: SignInProgressProps): ReactElement {
     )
   }
   if (profiles !== null) {
-    const rows = profiles.map((profile, index) => ({
-      id: String(index),
-      title: profile,
-      disabled: busy,
-      onSelect: () => { run(async () => await Service.SelectSignInProfile(id, requestId, index)) },
-    }))
-    return <ActionMenuList rows={rows} />
+    return (
+      <AuthlibProfiles
+        key={`${id}:${requestId}`}
+        profiles={profiles}
+        busy={busy || props.readFailed}
+        onSubmit={(index) => {
+          run(async () => await Service.SelectSignInProfile(id, requestId, index))
+        }}
+      />
+    )
   }
   if (authorization !== null && !verifying && (state === 'running' || state === 'waiting-for-input')) {
     return (

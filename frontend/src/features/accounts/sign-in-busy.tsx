@@ -40,7 +40,7 @@ export function SignInBusy({ provider, state, verifying }: {
   if (state === 'cancelling') {
     key = 'account.cancelling'
   }
-  return provider === 'microsoft'
+  return provider !== 'offline'
     ? <SignInStatusLine label={t(key)} />
     : <p role="status" className="text-sm text-muted-foreground">{t(key)}</p>
 }
